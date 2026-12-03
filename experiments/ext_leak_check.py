@@ -5,7 +5,7 @@
   feat_orig   : 原特徵（含可能洩漏的 fwd_premium_t）
   feat_nofp   : 拿掉 fwd_premium，只留 rate_diff 與 rate_diff_chg5
   feat_lag1   : 全部理論特徵改用 t-1 的值（保守：任何 t 當日定盤時間差都被排除）
-評估：點位（MASE 比、h=1 比、DM），分「洩漏 7 貨幣」與「乾淨 4 貨幣」兩組。設定與 run_experiments.py 相同。
+評估：預測誤差（MASE 比、h=1 比、DM），分「洩漏 7 貨幣」與「乾淨 4 貨幣」兩組。設定與 run_experiments.py 相同。
 用法：python experiments/ext_leak_check.py
 """
 import sys

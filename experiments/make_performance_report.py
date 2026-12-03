@@ -131,7 +131,7 @@ def main():
         S.append("MASE：\n")
         S.append(sdf.pivot(index="alpha", columns="n_lags", values="mase").round(3).to_markdown())
         S.append(f"\n{len(sdf)} 組參數的 MASE 介於 {sdf.mase.min():.3f}–{sdf.mase.max():.3f}，"
-                 "點位結論不依賴超參數"
+                 "結論不依賴超參數"
                  + ("" if meta.get("feat_lag") else "（此網格使用理論特徵，為 feat_lag 修正前的結果）")
                  + "。\n")
 
@@ -147,11 +147,10 @@ def main():
                  "KRW 等高價位貨幣權重大，與第 1 節的 MASE 版 dm_p 不同**\n"
                  f"- 整段路徑 MAE 比最低的是 {b.model}：{b.path_ratio:.4f}（{pstr(b.path_p)}）、"
                  f"h=30 為 {b.h30_ratio:.4f}（{pstr(b.h30_p)}）\n"
-                 "- 已知問題：rw_challenge.py 的 `fwd_bias` 讀取 `ctx_feat[..., 1]`（rate_diff），"
-                 "不是 fwd_premium（索引 2），`fwd_bias` 的結果尚待修正後重跑"
-                 "（`combo` 為 shrunk_ridge 與 shrunk_rich 的等權平均，不含 fwd_bias）\n"
-                 "- 已提交的 rwchal_dm.csv 產生於 feat_lag 修正之前，其中使用理論特徵的模型"
-                 "（ridge_feat_6f、shrunk_ridge、ridge_rich、shrunk_rich、combo）不可採信\n")
+                 "- `combo` 為 shrunk_ridge 與 shrunk_rich 的等權平均，不含 fwd_bias\n"
+                 + ("" if meta.get("feat_lag") else
+                    "- 注意：本結果產生於 feat_lag 修正之前，其中使用理論特徵的模型"
+                    "（ridge_feat_6f、shrunk_ridge、ridge_rich、shrunk_rich、combo、fwd_bias）不可採信\n"))
 
     # ---- 8. HF / Chronos 明細 ----
     S.append("## 8. 原報告模型與零樣本模型明細\n")
@@ -173,7 +172,7 @@ def main():
 
     # ---- 9. 結論 ----
     S.append("## 9. 表現總結\n")
-    S.append("1. **點位**：" + dm_summary_text(summary, LABELS) + "\n"
+    S.append("1. **預測誤差**：" + dm_summary_text(summary, LABELS) + "\n"
              "2. 本節數字由第 1 節總表動態產生；理論特徵的時間戳處理見文件開頭說明。\n")
 
     DOCS.mkdir(exist_ok=True)

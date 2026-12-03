@@ -60,7 +60,7 @@ class RidgeRich(RidgeReturns):
 def fwd_pred(w, gamma):
     """遠期匯率偏誤預測子：s_t + γ·(h/H)·(F_t − s_t)。"""
     s = w["ctx_level"][:, -1:]
-    fp = w["ctx_feat"][:, -1, 1]  # 原意為 fwd_premium = (F−s)/s；已知問題：索引 1 實為 rate_diff，fwd_premium 是索引 2，待修正後重跑
+    fp = w["ctx_feat"][:, -1, 2]  # fwd_premium = (F−s)/s（FEATURE_NAMES 索引 2）
     hfrac = np.arange(1, H + 1)[None, :] / H
     return s * (1.0 + gamma * fp[:, None] * hfrac)
 

@@ -55,7 +55,7 @@
 | **資料切分** | 每個區間各自重訓；驗證集為測試前 250 天（用於 early stopping 與選參）；訓練/驗證視窗的預測目標與測試區之間有 30 天 embargo，嚴格杜絕洩漏 |
 | **理論特徵**（⚠ 2026-11 更正：遠期溢價有時間戳洩漏，見文件開頭） | 原設計為只用預測起點當下已知的值：UIRP 利差（本國利率−美國利率）、CIRP 遠期溢價 ((FFX−FX)/FX)、日 log 報酬、利差 5 日變化 |
 | **歐元區去重** | 7 國合併為單一 eurozone 序列，面板為 11 條獨立貨幣 |
-| **點位檢定** | Diebold-Mariano 檢定 vs Random Walk（HAC 變異數處理重疊視窗的自相關 + Harvey-Leybourne-Newbold 小樣本修正） |
+| **預測檢定** | Diebold-Mariano 檢定 vs Random Walk（HAC 變異數處理重疊視窗的自相關 + Harvey-Leybourne-Newbold 小樣本修正） |
 | **訓練規範** | 神經模型 3 seeds 平均、early stopping（patience 6）、L1 loss、log-level instance normalization |
 
 評估指標：MASE、sMAPE、MAE、MSE、各視野絕對誤差（h=1/5/14/30）。
@@ -98,7 +98,7 @@
 
 ## 6. 最終結果
 
-### 6.1 點位誤差（跨 11 貨幣 × 104 起點）
+### 6.1 預測誤差（跨 11 貨幣 × 104 起點）
 
 | 模型 | MASE | DM p 值 vs RW |
 |---|---|---|
@@ -125,9 +125,9 @@
 
 ## 7. 主要發現（論文核心論點）
 
-1. **點位預測：Random Walk 不可被打敗**——與 Meese-Rogoff (1983) 以降四十年文獻一致。原報告 Transformer 的表面優勢來自未來共變數洩漏與單一測試視窗；修正後其實顯著差於 RW。
-2. **零樣本基礎模型不是免費午餐**：Chronos-Bolt 點位差於 RW（p=0.052），通用時序預訓練在匯率點位上沒有優勢。
-3. **理論特徵對點位幫助有限**：Ridge 加理論特徵 MASE 只降 0.3%（不顯著）；餵給高容量神經模型反而顯著變差；instance normalization 是必要的（消融 p<10⁻¹³）。
+1. **預測誤差：Random Walk 不可被打敗**——與 Meese-Rogoff (1983) 以降四十年文獻一致。原報告 Transformer 的表面優勢來自未來共變數洩漏與單一測試視窗；修正後其實顯著差於 RW。
+2. **零樣本基礎模型不是免費午餐**：Chronos-Bolt 差於 RW（p=0.052），通用時序預訓練在匯率預測上沒有優勢。
+3. **理論特徵對預測幫助有限**：Ridge 加理論特徵 MASE 只降 0.3%（不顯著）；餵給高容量神經模型反而顯著變差；instance normalization 是必要的（消融 p<10⁻¹³）。
 
 ## 8. 限制
 

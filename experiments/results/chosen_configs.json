@@ -1,7 +1,7 @@
 {
   "fold0_ridge": {
     "alpha": 100.0,
-    "n_lags": 20,
+    "n_lags": 5,
     "use_feats": true
   },
   "fold0_nlinear": {
@@ -22,7 +22,7 @@
   },
   "fold1_ridge": {
     "alpha": 0.1,
-    "n_lags": 10,
+    "n_lags": 40,
     "use_feats": true
   },
   "fold1_nlinear": {

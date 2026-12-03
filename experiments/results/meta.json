@@ -29,5 +29,7 @@
     "taiwan",
     "uk"
   ],
-  "n_train_windows": 22913
+  "n_train_windows": 22913,
+  "feat_lag": 1,
+  "dm_loss": "mase"
 }

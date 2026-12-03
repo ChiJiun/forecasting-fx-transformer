@@ -23,7 +23,7 @@ NSTC 113-2813-C-008-073-E
 
 - 經濟理論變數是否提供可用的匯率資訊；
 - Transformer 類模型是否能穩健優於 Random Walk；
-- 同一模型在不同貨幣、不同時間頻率、跨貨幣資訊下的點位預測表現；
+- 同一模型在不同貨幣、不同時間頻率、跨貨幣資訊下的預測表現；
 - 預測改善是否具備統計顯著性。
 
 ---
@@ -113,7 +113,7 @@ Repo 根目錄另外保留較早期的：
 
 ## Final Results
 
-> **注意**：本節數字產生於 2026-08，當時理論特徵未延後一天（遠期匯率時間戳洩漏，見下方 Extension Experiments），DM 檢定以 level MAE 計算。目前程式已改為 `feat_lag=1`、`summarize` 的 `dm_p` 以 MASE 為損失（level MAE 版為 `mae_dm_p`），重跑後數字會不同；月頻長視野實驗見 [`experiments/docs/monthly_fundamentals_report.md`](experiments/docs/monthly_fundamentals_report.md)。
+> **注意**：本節數字為 2026-12 以 `feat_lag=1`（理論特徵延後一天，修正遠期匯率時間戳洩漏，見下方 Extension Experiments）重跑的結果，DM 檢定以 MASE 為損失（雙尾）；月頻長視野實驗見 [`experiments/docs/monthly_fundamentals_report.md`](experiments/docs/monthly_fundamentals_report.md)。
 
 ### 1. Point Forecast: no model robustly beats Random Walk
 
@@ -121,14 +121,14 @@ Repo 根目錄另外保留較早期的：
 
 | Model | MASE | DM p-value vs Random Walk |
 |---|---:|---:|
-| Ridge + theory features | **5.009** | 0.210 |
-| Tuned Ridge | 5.016 | 0.833 |
-| Ridge (returns only) | 5.026 | 0.200 |
+| Ridge (returns only) | **5.026** | 0.324 |
 | Random Walk | 5.042 | — |
-| Tuned PatchTST | 5.055 | 0.890 |
-| HF TimeSeriesTransformer | 6.190 | 0.024 |
+| Tuned PatchTST | 5.055 | 0.872 |
+| Ridge + theory features | 5.076 | 0.378 |
+| Tuned Ridge | 5.089 | 0.292 |
+| HF TimeSeriesTransformer | 6.190 | 0.006 |
 
-雖然 Ridge + theory features 的平均 MASE 略低於 Random Walk，但差異**未達統計顯著**。
+Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差異**未達統計顯著**；加入延後一天的理論特徵後反而略差於 Random Walk。
 
 修正 future-covariate leakage 後，原本的 HF TimeSeriesTransformer 反而顯著差於 Random Walk。
 
@@ -170,7 +170,7 @@ Repo 根目錄另外保留較早期的：
 - Diebold-Mariano test vs Random Walk；
 - 額外 Random Walk challenge：
   - shrinkage forecast combination
-  - forward-premium bias（⚠ 2026-11 更正：`rw_challenge.py` 的 `fwd_bias` 誤用 rate_diff（`ctx_feat` 索引 1）而非 fwd_premium，各 fold 驗證集都選 γ=0，結果等同 RW，所以這項策略實際上還沒測過，待修正後重跑）
+  - forward-premium bias（2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW）
   - dollar factor
   - momentum / reversal
   - 6 個年度 fold、共 312 個 rolling origins（`--stride` 可調得更密，已提交的結果為 stride 5）
@@ -221,14 +221,14 @@ Repo 根目錄另外保留較早期的：
 
 ## Extension Experiments (2026-10) — 請先讀這一節
 
-`experiments/ext_*.py` 與 `experiments/results_ext/` 為後續延伸實驗，只看點位誤差，探討三個問題：同一模型在不同匯率是否一致（全域 / 區域 / 留一貨幣訓練、轉移矩陣）、多頻率（日/週/月）整合、同時間其他匯率的資訊（跨貨幣 Ridge、iTransformer、跨貨幣 PatchTST）。
+`experiments/ext_*.py` 與 `experiments/results_ext/` 為後續延伸實驗，以預測誤差評估，探討三個問題：同一模型在不同匯率是否一致（全域 / 區域 / 留一貨幣訓練、轉移矩陣）、多頻率（日/週/月）整合、同時間其他匯率的資訊（跨貨幣 Ridge、iTransformer、跨貨幣 PatchTST）。
 
 **重要：延伸實驗發現兩個會影響上方 Final Results 的問題**（詳見 [`experiments/docs/extension_report.md`](experiments/docs/extension_report.md) §0）：
 
-1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。這對點位 MASE 影響很小（Ridge + 理論特徵與無特徵版差距 <0.5%），但使用 `fwd_premium` 的任何結果都應以 `ext_leak_check.py` 的 `feat_lag1` 版本為準。
+1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。這對 MASE 影響很小（Ridge + 理論特徵與無特徵版差距 <0.5%），但使用 `fwd_premium` 的任何結果都應以 `ext_leak_check.py` 的 `feat_lag1` 版本為準。
 2. **合併 DM 檢定以 level 單位 MAE 計算**，KRW 佔合併 MAE 的 86%（現行 `summarize` 已改以 MASE 為 `dm_p` 的損失）。尺度無關（MASE）版本見 `experiments/results_ext/existing_vs_rw_scalefree.csv`；「無模型顯著優於 Random Walk」的結論不變。
 
-延伸實驗本身的結論：三個問題都**沒有**產生穩健優於 Random Walk 的點位預測；唯一的跨貨幣效果只在 KRW/TWD（定盤時間落後 G10 所致），其餘貨幣為零。各模型適合的資料類型、優缺點與架構解釋見 [`experiments/docs/model_comparison.md`](experiments/docs/model_comparison.md)。
+延伸實驗本身的結論：三個問題都**沒有**產生穩健優於 Random Walk 的預測；唯一的跨貨幣效果只在 KRW/TWD（定盤時間落後 G10 所致），其餘貨幣為零。各模型適合的資料類型、優缺點與架構解釋見 [`experiments/docs/model_comparison.md`](experiments/docs/model_comparison.md)。
 
 ```powershell
 .\.venv\Scripts\python.exe experiments\ext_analysis_existing.py   # 既有結果的跨貨幣一致性分析
