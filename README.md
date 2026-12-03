@@ -49,7 +49,7 @@ experiments/
 | Neural seeds | 3 |
 | Validation | 測試區間前 250 天 |
 | Leakage control | train/validation target 與 test 之間保留 30 天 embargo |
-| Point metrics | MASE、sMAPE、MAE、MSE、h=1/5/14/30 absolute error |
+| Error metrics | MASE、sMAPE、MAE、MSE、h=1/5/14/30 absolute error |
 | Statistical tests | Diebold-Mariano（HAC + HLN 修正） |
 
 所有最終模型只使用**預測起點當下可取得的資訊**，避免把未來 FFX / interest rate 誤送入 future covariates。
@@ -115,7 +115,7 @@ Repo 根目錄另外保留較早期的：
 
 > **注意**：本節數字為 2026-12 以 `feat_lag=1`（理論特徵延後一天，修正遠期匯率時間戳洩漏，見下方 Extension Experiments）重跑的結果，DM 檢定以 MASE 為損失（雙尾）；月頻長視野實驗見 [`experiments/docs/monthly_fundamentals_report.md`](experiments/docs/monthly_fundamentals_report.md)。
 
-### 1. Point Forecast: no model robustly beats Random Walk
+### 預測誤差：沒有模型穩健勝過 Random Walk
 
 跨 **11 貨幣 × 104 rolling origins**：
 
@@ -170,12 +170,12 @@ Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差�
 - Diebold-Mariano test vs Random Walk；
 - 額外 Random Walk challenge：
   - shrinkage forecast combination
-  - forward-premium bias（2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW）
+  - forward-premium bias（2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW。注意：AUD、CAD、DKK、JPY、NOK、CHF、GBP 的遠期溢價受取價時間差影響、以雜訊為主，6 個 fold 選到的 γ 都在網格邊界 ±2；只看 EUR、KRW、SEK、TWD 四種貨幣，fwd_bias 的 MASE 比為 1.031，同樣差於 RW）
   - dollar factor
   - momentum / reversal
   - 6 個年度 fold、共 312 個 rolling origins（`--stride` 可調得更密，已提交的結果為 stride 5）
 
-即使擴充 Random Walk challenge，point forecast 仍沒有穩健、顯著擊敗 Random Walk。
+即使擴充 Random Walk challenge，仍沒有預測穩健、顯著擊敗 Random Walk。
 
 ---
 
@@ -225,8 +225,8 @@ Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差�
 
 **重要：延伸實驗發現兩個會影響上方 Final Results 的問題**（詳見 [`experiments/docs/extension_report.md`](experiments/docs/extension_report.md) §0）：
 
-1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。這對 MASE 影響很小（Ridge + 理論特徵與無特徵版差距 <0.5%），但使用 `fwd_premium` 的任何結果都應以 `ext_leak_check.py` 的 `feat_lag1` 版本為準。
-2. **合併 DM 檢定以 level 單位 MAE 計算**，KRW 佔合併 MAE 的 86%（現行 `summarize` 已改以 MASE 為 `dm_p` 的損失）。尺度無關（MASE）版本見 `experiments/results_ext/existing_vs_rw_scalefree.csv`；「無模型顯著優於 Random Walk」的結論不變。
+1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。這對 MASE 影響很小（Ridge + 理論特徵與無特徵版差距 <0.5%），但使用 `fwd_premium` 的任何結果都應以 `ext_leak_check.py` 的 `feat_lag1` 版本為準。（2026-12 已以 `feat_lag=1` 重跑，上方 Final Results 為修正後數字。）
+2. **合併 DM 檢定以 level 單位 MAE 計算**，KRW 佔合併 MAE 的 86%（現行 `summarize` 已改以 MASE 為 `dm_p` 的損失）。MASE 版本見 `experiments/results/summary.csv` 的 `dm_p`（level MAE 版為 `mae_dm_p`）；「無模型顯著優於 Random Walk」的結論不變。
 
 延伸實驗本身的結論：三個問題都**沒有**產生穩健優於 Random Walk 的預測；唯一的跨貨幣效果只在 KRW/TWD（定盤時間落後 G10 所致），其餘貨幣為零。各模型適合的資料類型、優缺點與架構解釋見 [`experiments/docs/model_comparison.md`](experiments/docs/model_comparison.md)。
 
@@ -319,10 +319,10 @@ Smoke test 涵蓋：
 
 目前結果仍有以下限制：
 
-- 上方 Final Results 主表的 DM 檢定以 level MAE 合併（2026-08 產生），高價位貨幣（KRW）權重過大；現行 `summarize` 已改以 MASE 為損失；尺度無關版本見 `experiments/results_ext/existing_vs_rw_scalefree.csv`。
-- 7 個貨幣的遠期匯率有時間戳洩漏（見上方 Extension Experiments）。
+- 合併 DM 檢定原以 level MAE 計算，高價位貨幣（KRW）權重過大；上方 Final Results 主表已改以 MASE 為損失（level MAE 版為 `mae_dm_p`），但 `rw_challenge.py` 的 DM 仍是 level MAE 版。
+- 7 個貨幣的遠期匯率有時間戳洩漏（見上方 Extension Experiments），已以 `feat_lag=1` 修正並重跑；這 7 個貨幣的遠期溢價仍以取價時間差造成的雜訊為主，遠期溢價偏誤模型在這些貨幣上不是乾淨的檢驗。
 - Chronos 的預訓練資料可能包含部分金融時間序列，因此 zero-shot 結果僅作 baseline。
-- 本研究結果不支持「穩健的 point-forecast superiority」。
+- 本研究結果不支持任何模型穩健優於 Random Walk。
 
 若進一步投稿，可優先考慮：
 

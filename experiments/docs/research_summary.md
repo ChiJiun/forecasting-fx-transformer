@@ -26,7 +26,7 @@
 
 ## 1. 基準：既有模型的預測表現（尺度無關版）
 
-來源：`results_ext/existing_vs_rw_scalefree.csv`。
+來源：`results_ext/existing_vs_rw_scalefree.csv`（feat_lag=0 時產生；該檔含理論特徵的列已過時，下表只列不含理論特徵的模型，feat_lag=1 重跑後數字不變）。
 
 | 模型 | MASE 比 | DM p | h=1 比 | h=30 比 |
 |---|---:|---:|---:|---:|
@@ -55,8 +55,8 @@
 
 把 17 個模型在 11 個貨幣上分別排名（`results_ext/existing_model_ranks.csv`）：
 
-- **排名高度一致**：Friedman 檢定 p≈10⁻¹⁷，Kendall's W = 0.67。
-- 最穩定的是最簡單的模型：Ridge（純報酬）排名的跨貨幣標準差 1.1、MLP 1.2；NLinear、DLinear 在 11 個貨幣上**全部**略差於 RW。
+- **排名高度一致**：Friedman 檢定 p≈10⁻¹⁶，Kendall's W = 0.64。
+- 最穩定的是最簡單的模型：Ridge（純報酬）排名的跨貨幣標準差 1.1、MLP 1.3；NLinear、DLinear 在 11 個貨幣上**全部**略差於 RW。
 - **跨時間不一致**：同一模型在兩個年度的「各貨幣誤差比」Spearman 相關介於 −0.41 到 0.77，中位數只有 0.19。哪個貨幣表現較好，換一年就不同；只有「整體比 RW 好多少」是穩的。
 - RW 本身的 MASE 依貨幣差很多（CAD 3.3、JPY 6.9，反映波動大小），但模型**相對** RW 的改善與波動大小無關。
 
@@ -191,7 +191,7 @@ KRW 和 TWD 的定盤價取自亞洲時段收盤（約倫敦早上 8 點），G1
 
 延後一天後誤差改善完全消失。因此本文件各表中帶 `_feat` 的結果不應解讀為理論特徵有預測資訊；判斷時以不帶特徵的版本為準。
 
-> 2026-11 更新：`fxlib/data.py` 的 `load_panel` 已加入 `feat_lag` 參數且預設為 1（特徵延後一個交易日），`fxlib/backtest.py` 的 `summarize` 改以 MASE 做 DM 檢定（level MAE 版保留為 `mae_dm_*`）。本文件與 `results_ext/` 的數字都是 feat_lag=0 時產生的（本文件的 DM 原本就以 MASE 為損失）。`results/` 的原始預測同樣是 feat_lag=0：`summary.csv`、`report.md` 已改用 MASE 版 DM 重新彙整，`rwchal_dm.csv` 仍是 level MAE DM。2026-12 更新：已用 feat_lag=1 重跑 `results/` 與 `results_ext/`。不含理論特徵的模型結果與先前完全相同；含理論特徵的模型都不再優於 RW（Ridge + 理論特徵 MASE 比 0.993 → 1.007，DM p=0.38；MLP + 理論特徵 1.017 → 1.021，p<0.001），既有模型跨貨幣排名的 Kendall's W 由 0.67 變為 0.64。本文件內文中帶理論特徵的數字、排名與 W 仍為 feat_lag=0 版本，最新數字以 `results/` 與 `results_ext/` 為準。
+> 目前狀態：`fxlib/data.py` 的 `load_panel` 預設 `feat_lag=1`（特徵延後一個交易日），`fxlib/backtest.py` 的 `summarize` 以 MASE 做 DM 檢定（level MAE 版保留為 `mae_dm_*`），`rwchal_dm.csv` 仍是 level MAE DM。2026-12 更新：已用 feat_lag=1 重跑 `results/` 與 `results_ext/`。不含理論特徵的模型結果與先前完全相同；含理論特徵的模型都不再優於 RW（Ridge + 理論特徵 MASE 比 0.993 → 1.007，DM p=0.38；MLP + 理論特徵 1.017 → 1.021，p<0.001），既有模型跨貨幣排名的 Kendall's W 由 0.67 變為 0.64。本文件內文中帶理論特徵的數字、排名與 W 仍為 feat_lag=0 版本，最新數字以 `results/` 與 `results_ext/` 為準。
 
 ---
 
@@ -228,7 +228,7 @@ KRW 和 TWD 的定盤價取自亞洲時段收盤（約倫敦早上 8 點），G1
 
 | 問題 | 答案 | 關鍵數字 |
 |---|---|---|
-| 同一模型在不同匯率是否一致 | 一致，但一致在等於 RW | Kendall's W 0.67；全域與留一差距 ≤ 0.007；轉移矩陣 114/121 格在 0.98–1.02 |
+| 同一模型在不同匯率是否一致 | 一致，但一致在等於 RW | Kendall's W 0.64；全域與留一差距 ≤ 0.007；轉移矩陣 114/121 格在 0.98–1.02 |
 | 多頻率整合 | 無效，加越多尺度越差 | Ridge 日頻 0.999 → 日週月 1.005；PatchTST 日週月 1.106（p<0.001） |
 | 跨貨幣資訊 | 只對 KRW、TWD 有效，來自定盤時間差 | KRW+TWD 改善 1.8%（p=0.006）；其餘 9 貨幣 1.000 |
 

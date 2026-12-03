@@ -111,7 +111,7 @@ RandomForestRegressor（n_estimators=100，同原報告預設）與 MLPRegressor
 6 個年度 fold（2018-03 ~ 2024-02），`--stride` 可調（5 → 312 起點；2 → 780 起點）。候選（皆驗證集選參）：
 - `shrunk_ridge`：λ·Ridge+feat + (1−λ)·RW，λ ∈ {0.1..1.0}
 - `fwd_bias`：s + γ(h/30)(F−s)，γ ∈ {−2..2}（γ<0 = Fama 遠期溢價偏誤）
-  > 2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW。
+  > 2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW。注意：AUD、CAD、DKK、JPY、NOK、CHF、GBP 的遠期溢價受取價時間差影響、以雜訊為主，6 個 fold 選到的 γ 都在網格邊界 ±2；只看 EUR、KRW、SEK、TWD 四種貨幣，fwd_bias 的 MASE 比為 1.031，同樣差於 RW。
 - `RidgeRich`：再加自身 5/20/60 日動能與**美元因子**（同起點跨幣別平均動能，利用視窗 [origin×nation] 排序 reshape 取均值）
 - `combo`：shrunk 版本等權平均
 
