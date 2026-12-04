@@ -184,7 +184,7 @@ def main():
             sdf.pivot(index="alpha", columns="n_lags", values="mase")
                .round(3).to_markdown(), "",
             f"全部 {len(sdf)} 組參數的 MASE 介於 {sdf.mase.min():.3f}–{sdf.mase.max():.3f}，"
-            "點位結論不依賴特定超參數"
+            "結論不依賴特定超參數"
             + ("" if meta.get("feat_lag") else "（此網格使用理論特徵，為 feat_lag 修正前的結果）")
             + "。\n",
         ]
@@ -229,12 +229,11 @@ def main():
                     f"{b.path_ratio:.4f}（DM {pstr(b.path_p)}），h=30 為 {b.h30_ratio:.4f}"
                     f"（{pstr(b.h30_p)}）。**注意：rw_challenge.py 的 DM 以 level MAE 為損失，"
                     "KRW 等高價位貨幣權重大，與上方 MASE 版 dm_p 不同。**"
-                    "已知問題：rw_challenge.py 的 `fwd_bias` 讀取 `ctx_feat[..., 1]`（rate_diff），"
-                    "不是 fwd_premium（索引 2），`fwd_bias` 的結果尚待修正後重跑"
-                    "（`combo` 為 shrunk_ridge 與 shrunk_rich 的等權平均，不含 fwd_bias）。"
-                    "另外，已提交的 rwchal_dm.csv 產生於 feat_lag 修正之前，"
-                    "其中使用理論特徵的模型（ridge_feat_6f、shrunk_ridge、ridge_rich、shrunk_rich、combo）"
-                    "不可採信。\n")
+                    "`combo` 為 shrunk_ridge 與 shrunk_rich 的等權平均，不含 fwd_bias。"
+                    + ("" if meta.get("feat_lag") else
+                       "注意：本結果產生於 feat_lag 修正之前，其中使用理論特徵的模型"
+                       "（ridge_feat_6f、shrunk_ridge、ridge_rich、shrunk_rich、combo、fwd_bias）不可採信。")
+                    + "\n")
     else:
         rwc_text = "（找不到 rwchal_dm.csv，略過本節結果。）\n"
 
@@ -264,7 +263,7 @@ def main():
         fold_mase.round(3).to_markdown(), "",
         "## 主要發現\n",
         "以下數字由上方總表動態產生（DM 以 MASE 為損失）。\n",
-        "1. **點位誤差**：" + dm_summary_text(summary, LABELS),
+        "1. **預測誤差**：" + dm_summary_text(summary, LABELS),
         "2. **原報告模型、零樣本模型與消融**：" + "；".join(focus_lines) + "。\n",
         *sens_tables,
         "## 超參數調校\n",
@@ -272,12 +271,11 @@ def main():
         "做 grid search 選參，測試集只評估選出的配置（表中 `tuned_*`）。"
         + tune_text + "\n",
         "## 挑戰 Random Walk：文獻導向的專項嘗試（rw_challenge.py）\n",
-        "為回答「點位預測是否真的無法贏過 RW」，另做了一輪專項實驗，"
+        "為回答「預測是否真的無法贏過 RW」，另做了一輪專項實驗，"
         "將評估擴至 6 個年度區間（2018-03 ~ 2024-02），"
-        "並嘗試文獻中曾報告成功的策略（皆在驗證集選參）：\n",
+        "並嘗試文獻中曾報告有效的方法（皆在驗證集選參）：\n",
         "- **Shrinkage 組合** λ·模型+(1−λ)·RW（預測組合文獻的標準工具）",
-        "- **遠期溢價偏誤** pred = s+γ(F−s)，γ 可為負（Fama 1984）。"
-        "⚠ 實作誤用 rate_diff 而非 fwd_premium，已提交結果中這項策略實際上沒有測到（見下方已知問題）",
+        "- **遠期溢價偏誤** pred = s+γ(h/30)(F−s)，γ 可為負（Fama 1984）",
         "- **美元因子** 跨幣別共同動能（Verdelhan 2018）+ 自身 5/20/60 日動能/反轉\n",
         rwc_text,
         "## 限制與後續\n",

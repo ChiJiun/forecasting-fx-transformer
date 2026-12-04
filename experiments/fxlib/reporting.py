@@ -43,7 +43,7 @@ def fmt_list(items):
 
 
 def dm_summary_text(summary, labels, baseline="random_walk"):
-    """一段描述點位 DM 結果的 markdown 文字（數字全部來自 summary）。"""
+    """一段描述 DM 檢定結果的 markdown 文字（數字全部來自 summary）。"""
     f = dm_findings(summary, labels, baseline)
     name, r, p = f["best"]
     better = ("顯著優於 Random Walk 的模型：" + fmt_list(f["better"])) if f["better"] \

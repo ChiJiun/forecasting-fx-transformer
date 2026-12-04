@@ -7,7 +7,7 @@
 ## 1. 設計原則
 
 1. **無洩漏**：任何模型在預測起點 t 之後的資訊（未來共變數、未來價格）都不可見；訓練/驗證視窗的預測目標與測試區之間保留 30 天 embargo。
-   > 2026-11 更正：這個原則在 2026-08 版程式中沒有完全做到。部分貨幣的 1M 遠期匯率取價時間晚於即期定盤，同日的 `fwd_premium(t)` 已經含有 t+1 即期報酬的資訊（見 `docs/extension_report.md` §0）。現行 `fxlib/data.py` 的 `load_panel` 預設 `feat_lag=1`，把特徵延後一個交易日，修正這個問題。已提交的結果仍是修正前（feat_lag=0）產生的。
+   > 2026-11 更正：這個原則在 2026-08 版程式中沒有完全做到。部分貨幣的 1M 遠期匯率取價時間晚於即期定盤，同日的 `fwd_premium(t)` 已經含有 t+1 即期報酬的資訊（見 `docs/extension_report.md` §0）。現行 `fxlib/data.py` 的 `load_panel` 預設 `feat_lag=1`，把特徵延後一個交易日，修正這個問題。2026-12 已用 feat_lag=1 重跑，`results/` 與 `results_ext/` 為修正後的結果。
 2. **多起點評估**：以 rolling-origin 回測取代單一測試視窗，所有比較附統計檢定。
 3. **統一介面**：所有模型實作 `fit(train_windows, val_windows)` / `predict(windows) -> [M, H]`，共用同一組視窗與指標程式。
 4. **選參紀律**：超參數只在驗證區間選擇，測試集只評估選出的配置。
@@ -111,7 +111,7 @@ RandomForestRegressor（n_estimators=100，同原報告預設）與 MLPRegressor
 6 個年度 fold（2018-03 ~ 2024-02），`--stride` 可調（5 → 312 起點；2 → 780 起點）。候選（皆驗證集選參）：
 - `shrunk_ridge`：λ·Ridge+feat + (1−λ)·RW，λ ∈ {0.1..1.0}
 - `fwd_bias`：s + γ(h/30)(F−s)，γ ∈ {−2..2}（γ<0 = Fama 遠期溢價偏誤）
-  > ⚠ 2026-11 更正：程式實際讀取 `ctx_feat[..., 1]`，也就是 rate_diff，而不是 fwd_premium（索引 2）。已提交結果中各 fold 都選了 γ=0，結果等同 RW，所以遠期溢價偏誤實際上還沒測過，要等修正後重跑。
+  > 2026-12 更正：已改讀 fwd_premium（`ctx_feat` 索引 2）並重跑。fwd_bias 在 6 個年度 fold 的整段路徑 MAE 比為 1.013（level MAE 版 DM p=0.026），h=1 為 1.003（p=0.004）、h=30 為 1.021（p=0.032），顯著差於 RW。注意：AUD、CAD、DKK、JPY、NOK、CHF、GBP 的遠期溢價受取價時間差影響、以雜訊為主，6 個 fold 選到的 γ 都在網格邊界 ±2；只看 EUR、KRW、SEK、TWD 四種貨幣，fwd_bias 的 MASE 比為 1.031，同樣差於 RW。
 - `RidgeRich`：再加自身 5/20/60 日動能與**美元因子**（同起點跨幣別平均動能，利用視窗 [origin×nation] 排序 reshape 取均值）
 - `combo`：shrunk 版本等權平均
 
