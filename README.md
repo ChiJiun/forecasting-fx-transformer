@@ -225,7 +225,7 @@ Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差�
 
 **重要：延伸實驗發現兩個會影響上方 Final Results 的問題**（詳見 [`experiments/docs/extension_report.md`](experiments/docs/extension_report.md) §0）：
 
-1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。這對 MASE 影響很小（Ridge + 理論特徵與無特徵版差距 <0.5%），但使用 `fwd_premium` 的任何結果都應以 `ext_leak_check.py` 的 `feat_lag1` 版本為準。（2026-12 已以 `feat_lag=1` 重跑，上方 Final Results 為修正後數字。）
+1. **遠期匯率時間戳洩漏**。AUD、CAD、DKK、JPY、NOK、CHF、GBP 七個貨幣的 FFX（RFV 來源）取價時間晚於 WM/R 即期定盤，`fwd_premium` 因此含有次日即期報酬的資訊（與次日報酬相關 0.43–0.51）。洩漏使 Ridge + 理論特徵的 MASE 比由 1.007（特徵延後一天）降為 0.993，看起來優於 Random Walk；特徵延後一天後此優勢消失。2026-12 已以 `feat_lag=1` 重跑，上方 Final Results 為修正後數字。
 2. **合併 DM 檢定以 level 單位 MAE 計算**，KRW 佔合併 MAE 的 86%（現行 `summarize` 已改以 MASE 為 `dm_p` 的損失）。MASE 版本見 `experiments/results/summary.csv` 的 `dm_p`（level MAE 版為 `mae_dm_p`）；「無模型顯著優於 Random Walk」的結論不變。
 
 延伸實驗本身的結論：三個問題都**沒有**產生穩健優於 Random Walk 的預測；唯一的跨貨幣效果只在 KRW/TWD（定盤時間落後 G10 所致），其餘貨幣為零。各模型適合的資料類型、優缺點與架構解釋見 [`experiments/docs/model_comparison.md`](experiments/docs/model_comparison.md)。
@@ -243,14 +243,14 @@ Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差�
 
 建議依下列順序閱讀：
 
-1. **完整研究報告**
-   [`experiments/results/full_project_report.md`](experiments/results/full_project_report.md)
-
-2. **詳細模型表現與所有主要數值**
+1. **詳細模型表現與所有主要數值**
    [`experiments/docs/performance_report.md`](experiments/docs/performance_report.md)
 
-3. **自動產生的結果報告**
+2. **自動產生的結果報告**
    [`experiments/results/report.md`](experiments/results/report.md)
+
+3. **完整研究報告（2026-08 歷史版，理論特徵未延後）**
+   [`experiments/results/full_project_report.md`](experiments/results/full_project_report.md)
 
 4. **原始程式問題分析**
    [`experiments/docs/original_code_report.md`](experiments/docs/original_code_report.md)
