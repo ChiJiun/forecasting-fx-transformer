@@ -5,7 +5,7 @@
 輸出（results_rolling/analysis/）：
     panel_all.csv   每個候選模型 × 視野：RMSE 比、MAE 比、DM、CW（單一檢定 p 值）與 Holm 校正後的 DM p 值
     spa.csv         每個視野一列：Hansen (2005) SPA 檢定，H0「所有候選模型都不優於 RW」
-    regime.csv      依起點當下的事前波動（過去 22 個交易日 11 國日報酬的均方根）分高／低兩組的 RMSE 比；
+    regime.csv      依起點當下的事前波動（每日 11 國日報酬的跨國均方根，取過去 22 個交易日平均）分高／低兩組的 RMSE 比；
                     門檻 = 樣本外期間之前所有交易日的波動中位數（事前可知）
     ex_ante.csv     各模型「在調參期選出的估計視窗」在樣本外的結果（見 tune_rolling.py）
 
@@ -191,7 +191,7 @@ def main():
     ca = RES / "tuning" / "chosen_arm.csv"
     if ca.exists():
         c = pd.read_csv(ca)
-        sel = panel.merge(c[["model", "arm"]], on=["model", "arm"])
+        sel = panel[panel.tag != "base"].merge(c[["model", "arm"]], on=["model", "arm"])  # 只列調參後的設定
         sel.to_csv(OUT / "ex_ante.csv", index=False)
 
     meta = {"tags": sorted(df.tag.unique().tolist()), "n_candidates": int(len(panel) / 4),
