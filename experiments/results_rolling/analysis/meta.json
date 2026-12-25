@@ -1,0 +1,19 @@
+{
+  "tags": [
+    "base",
+    "nn_dlinear",
+    "nn_nlinear",
+    "nn_patchtst",
+    "online_dlinear",
+    "online_nlinear",
+    "tuned"
+  ],
+  "n_candidates": 88,
+  "spa": {
+    "B": 2000,
+    "block": "max(10, 2h)"
+  },
+  "regime_threshold": 0.005118362725913036,
+  "regime_high_origins": 461,
+  "regime_total_origins": 1570
+}

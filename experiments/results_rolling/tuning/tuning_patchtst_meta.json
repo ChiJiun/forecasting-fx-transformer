@@ -1,0 +1,7 @@
+{
+  "group": "patchtst",
+  "stride": 40,
+  "n_origins": 20,
+  "first_origin": "2015-03-02",
+  "last_origin": "2018-01-29"
+}

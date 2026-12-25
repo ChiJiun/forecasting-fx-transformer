@@ -1,0 +1,8 @@
+model,arm,params,criterion
+dlinear,expanding,"{""epochs"": 3, ""lr"": 0.001}",0.0050666069701435
+nlinear,decay756,"{""epochs"": 3, ""lr"": 0.001}",0.0028749524511218
+patchtst,roll1260,"{""epochs"": 10, ""lr"": 0.0003}",0.0066252880948252
+ridge_pca,expanding,"{""alpha"": 100000.0, ""n_lags"": 5}",0.0014794094393204
+ridge_pca_lag1,expanding,"{""alpha"": 100000.0, ""n_lags"": 5}",0.0015157743743097
+ridge_returns,expanding,"{""alpha"": 0.01, ""n_lags"": 5}",-0.0002669388505289
+ridge_returns_feat,expanding,"{""alpha"": 0.01, ""n_lags"": 5}",-0.0001368711725246

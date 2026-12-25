@@ -1,0 +1,9 @@
+h,scope,n_models,n_origins,spa_stat,spa_p,best_model,best_rmse_ratio
+1,all,88,1570,3.0142908526118055,0.015,tuned/ridge_pca/roll1260,0.9990734779959524
+1,excl_sync_pca,82,1570,1.1658136159620633,0.6115,base/ridge_returns/expanding,0.9997599861840266
+5,all,88,1570,0.0,1.0,base/ridge_returns/expanding,1.0000585529966068
+5,excl_sync_pca,82,1570,0.0,1.0,base/ridge_returns/expanding,1.0000585529966068
+10,all,88,1570,0.8523632591485467,0.813,tuned/ridge_returns/expanding,0.9989233094464824
+10,excl_sync_pca,82,1570,0.8523632591485467,0.813,tuned/ridge_returns/expanding,0.9989233094464824
+22,all,88,1570,0.0,1.0,tuned/ridge_returns/expanding,1.0002534649117916
+22,excl_sync_pca,82,1570,0.0,1.0,tuned/ridge_returns/expanding,1.0002534649117916
