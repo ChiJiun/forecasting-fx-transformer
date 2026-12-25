@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>樣本外評估設計修正</title>
+<meta name="claude:search" content="匯率預測研究的評估設計說明文件，含第一批與完整滾動重估結果熱圖表：整理與指導老師討論後確認的滾動重估樣本外評估、現有實驗與原專案實驗的對照、資料與模型盤點，以及讓近期資料權重較高的做法與文獻。黑白紅配色的研究備忘錄，含滾動視窗示意圖與對照表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--grey:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d9d9d9,#2e2e2e);--soft:light-dark(#f3f3f3,#1a1a1a);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scroll-padding-top:72px}
+main{max-width:1240px;margin:0 auto;padding:0 20px 80px}
+header{border-top:10px solid var(--ink);padding:28px 0 8px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 10px}
+.sub{color:var(--grey);margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px 16px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid transparent}nav a:hover{border-color:var(--red)}
+@media(min-width:900px){nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+h2{font-size:26px;line-height:1.15;font-weight:800;font-stretch:112%;margin:48px 0 12px;padding-top:12px;border-top:3px solid var(--ink)}
+h3{font-size:18px;margin:24px 0 8px}
+p,li{max-width:72ch}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px;align-items:start;padding:24px 0}
+@media(max-width:860px){.lead{grid-template-columns:minmax(0,1fr)}}
+.lead ol{margin:0;padding-left:1.2em}.lead li{margin:0 0 10px}
+.lead li b{color:var(--red)}
+figure{margin:0}figcaption{color:var(--grey);font-size:13px;margin-top:6px}
+.roll{display:grid;gap:6px;font-size:13px}
+.row{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:8px}
+.track{position:relative;height:22px;background:var(--soft)}
+.win{position:absolute;top:0;bottom:0;background:var(--ink)}
+.fc{position:absolute;top:-3px;bottom:-3px;width:3.5%;background:var(--red)}
+.axis{display:flex;justify-content:space-between;color:var(--grey);font-size:12px;margin-left:calc(4.5em + 8px)}
+.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--grey);font-size:13px;margin-top:8px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0 4px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.no{color:var(--red);font-weight:700}td.ok{font-weight:700}
+.note{background:var(--soft);border-left:4px solid var(--red);padding:12px 16px;margin:16px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0}
+.steps div{border-top:3px solid var(--ink);padding-top:8px}.steps b{display:block;font-size:17px;margin-bottom:4px}
+.refs li{font-size:14px;margin-bottom:4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--grey)}.stack td:empty{display:none}}
+.big{font-size:19px;line-height:1.45;max-width:60ch}.big b{color:var(--red)}
+table.heat{min-width:720px}table.heat caption{caption-side:top;text-align:left;color:var(--grey);font-size:13px;padding-bottom:6px}td.num{font-variant-numeric:tabular-nums;text-align:right}table.heat th{white-space:nowrap}table.heat th[scope=row]{border-bottom:1px solid var(--line);vertical-align:top}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<header>
+<h1>日頻實驗要改成每期重估的滾動評估</h1>
+<p class="sub">匯率預測研究：2026-12-16 討論結論、現況盤點與新實驗設計</p>
+</header>
+<nav class="scroll">
+<a href="#meeting">討論重點</a><a href="#diff">理解異同</a><a href="#current">現有實驗</a><a href="#upstream">原專案</a><a href="#inventory">資料與模型</a><a href="#recency">近期加權</a><a href="#design">新實驗</a><a href="#results">第一批結果</a><a href="#full">完整實驗</a><a href="#open">待決定</a><a href="#refs">文獻</a>
+</nav>
+
+<section class="lead">
+<ol>
+<li>老師要的是時間序列計量的標準做法：<b>固定長度視窗、每個起點都重估、預測下一期</b>（日頻即下一個交易日），用 MSE／RMSE 和 DM 檢定與隨機漫步比較。</li>
+<li>現有<b>日頻</b>實驗每年只訓練一次、用擴張視窗，要用新框架重跑。<b>月頻</b>每月重估，只差視窗型態。</li>
+<li>原專案的 Transformer 類實驗只有一次切分、一個預測起點，不能支持「贏過 RW」的結論。</li>
+<li>新框架第一批結果：六種視窗 × 五個計量／線性模型 × 四個視野，<b>沒有一個顯著優於 RW</b>，而且固定 252 天反而最差。</li>
+<li>加入事前調參、神經網路、線上續訓、跨貨幣 PCA 因子與多重比較後，<b>結論不變</b>；唯一通過多重比較的同日 PCA 因子，改善來自 KRW、TWD 的定盤時差。</li>
+</ol>
+<figure>
+<div class="roll" id="roll"></div>
+<div class="axis"><span>較早</span><span>時間 →</span></div>
+<div class="key"><span style="--c:var(--ink)">估計視窗（固定 252 天）</span><span style="--c:var(--red)">預測的那一天</span></div>
+<figcaption>每往前一天：丟掉最舊的一天、加入最新的一天，重新估計，再預測下一天。所有預測合起來就是樣本外測試集。</figcaption>
+</figure>
+</section>
+
+<h2 id="meeting">討論重點</h2>
+<ol>
+<li><b>研究定位</b>：就算全部贏不了 RW，只要設計嚴謹、能和 Meese–Rogoff 以來的文獻對話，就是可發表的實證結果。</li>
+<li><b>要交代清楚</b>：資料期間、超參數與調參方式、benchmark、樣本外怎麼產生、沒有偷看未來。附錄寫每個模型的概念與出處。</li>
+<li><b>時間戳</b>：獨立寫一段說明取價時間的對齊（倫敦 16:00 定盤、亞洲貨幣時差）。</li>
+<li><b>頻率</b>：老師問月頻總經怎麼轉日頻。實際上沒有轉：日頻只用日資料，總經只在月頻實驗。</li>
+<li><b>滾動評估</b>：用 252 天估計、預測第 253 天，視窗往前移一天再估、再預測。超參數不變，累積的預測就是 test set。</li>
+<li><b>反對的做法</b>：k-fold 打散重抽；用很長一段期間訓練一次、套用到很遠的未來。</li>
+<li><b>預測視野</b>：通常 1、5、22 天（22 個交易日約一個月）；30 天也可以。</li>
+<li><b>下一個方向</b>：用其他匯率的共同因子（PCA、落後值）預測單一匯率。</li>
+</ol>
+
+<h2 id="diff">和先前理解的異同</h2>
+<table class="stack">
+<thead><tr><th>項目</th><th>先前理解</th><th>討論後確認</th></tr></thead>
+<tbody>
+<tr><td>評估方式</td><td>滾動起點、樣本外</td><td>相同</td></tr>
+<tr><td>重估頻率</td><td>每期重估</td><td>相同，每個起點都重估</td></tr>
+<tr><td>估計視窗</td><td>擴張、固定、衰減權重都是選項</td><td class="ok">主設計是固定長度（例：252 天）</td></tr>
+<tr><td>one-step</td><td>待確認 1 天或 1 個月</td><td class="ok">日頻 = 1 個交易日</td></tr>
+<tr><td>預測視野</td><td>1、5、14、30 天</td><td class="ok">建議 1、5、10、22 天</td></tr>
+<tr><td>另切 test set</td><td>擔心沒有 holdout 會 overfit</td><td>滾動產生的預測本身就是 test set</td></tr>
+<tr><td>指標</td><td>MASE</td><td>MSE／RMSE；改用 log 報酬誤差，跨貨幣不需換算</td></tr>
+</tbody>
+</table>
+<div class="note">第 253 天的目標值從未進入訓練，預測時的輸入在當天已知，這不算洩漏。真正的風險是<b>看過樣本外結果後回頭改模型或超參數</b>。處理方式：超參數只用樣本外期間開始前的資料決定，之後凍結；所有方案不論好壞都完整報告。</div>
+
+<h2 id="current">現有實驗與要求的對照</h2>
+<table class="stack">
+<thead><tr><th>實驗</th><th>重估頻率</th><th>視窗</th><th>視野</th><th>是否符合</th></tr></thead>
+<tbody>
+<tr><td>日頻主實驗（20 個模型）</td><td>每年一次</td><td>擴張</td><td>1、5、14、30</td><td class="no">不符合</td></tr>
+<tr><td>打敗 RW 專題（6 年）</td><td>每年一次</td><td>擴張</td><td>同上</td><td class="no">不符合</td></tr>
+<tr><td>日頻延伸實驗</td><td>每年一次</td><td>擴張</td><td>同上</td><td class="no">不符合</td></tr>
+<tr><td>月頻總經實驗</td><td>每月重估</td><td>擴張</td><td>1–24 個月</td><td class="ok">大致符合，缺固定視窗</td></tr>
+</tbody>
+</table>
+<p>已符合：依時間順序、樣本外期間沒參與訓練或選參數、時間戳對齊、DM 檢定。推論：現有日頻結果仍是合法的樣本外評估，但不是要寫進論文的設計。</p>
+
+<h2 id="upstream">原專案實驗的評估方式</h2>
+<p class="sub">由閱讀程式得出，未重新執行。</p>
+<table class="stack">
+<thead><tr><th>實驗</th><th>切分與預測</th><th>問題</th></tr></thead>
+<tbody>
+<tr><td>理論學派 OLS（月頻）</td><td>固定或擴張視窗，每期重估、預測一期</td><td>最接近要求；lag ≥ 2 時訓練用到比起點晚的目標值</td></tr>
+<tr><td>SVR、MLP、XGBoost、ARIMA</td><td>2008–2018 訓練一次，測試 10 個月</td><td>參數不更新；ARIMA 一次預測 10 步；標準化用到測試期；用 t 檢定而非 DM</td></tr>
+<tr><td>Transformer 類 4 種</td><td>最後 30 天當 test</td><td>只有 1 個起點；validation 沒用於停止；推論：測試時用到預測期間的利率與遠期匯率</td></tr>
+</tbody>
+</table>
+
+<h2 id="inventory">資料與模型</h2>
+<h3>資料：總經指標只在月頻</h3>
+<table class="stack">
+<thead><tr><th>實驗</th><th>原始資料</th><th>進入模型的變數</th></tr></thead>
+<tbody>
+<tr><td>日頻（2004-07～2024-04，11 國）</td><td>即期、1 個月遠期、本國 3 個月利率、美國 3 個月 LIBOR</td><td>日報酬、利差、遠期溢價、利差 5 日變化（後三者延後 1 日）</td></tr>
+<tr><td>月頻（1986-01～2023-10）</td><td>匯率、CPI、短率、貨幣量、工業生產</td><td>PPP 偏離、通膨差、利差；子集另有貨幣模型偏離、產出缺口差</td></tr>
+</tbody>
+</table>
+<h3>模型</h3>
+<table class="stack">
+<thead><tr><th>類型</th><th>模型</th><th>處理時間的方式</th></tr></thead>
+<tbody>
+<tr><td>基準</td><td>RW、帶漂移 RW</td><td>不需學習</td></tr>
+<tr><td>序列模型</td><td>NLinear、DLinear、PatchTST、HF Transformer、Chronos-Bolt</td><td>輸入過去 90 天序列</td></tr>
+<tr><td>表格式迴歸</td><td>Ridge、Random Forest、MLP</td><td>過去 20 天報酬當 20 個欄位</td></tr>
+<tr><td>計量（月頻）</td><td>各國 OLS、面板固定效果、校準 PPP、UIP 理論值、組合</td><td>一條迴歸式，每月重估</td></tr>
+</tbody>
+</table>
+
+<h2 id="recency">讓近期資料影響更大</h2>
+<p>一般訓練對所有樣本的 loss 等權平均；序列模型只在輸入視窗內「看近期」，參數反映的是整段訓練期。要處理「舊市場失效」，必須自己設計：</p>
+<div class="steps">
+<div><b>硬切</b>只用最近 W 天。就是老師的固定長度滾動。</div>
+<div><b>軟衰減</b>保留全部資料，權重 0.5^(距今天數／半衰期)；神經網路把 loss 改成加權平均。</div>
+<div><b>線上更新</b>時變參數模型、動態模型平均（遺忘因子）、深度模型線上微調。</div>
+</div>
+<p>取捨：降低舊資料權重會減少有效樣本、增加雜訊；匯率接近隨機漫步，雜訊可能蓋過好處。半衰期是超參數，只能在樣本外期間前決定。所以把它當成要檢驗的假說，和等權擴張、固定視窗並列比較。</p>
+
+<h2 id="design">新實驗設計</h2>
+<p>程式：<code>experiments/fxlib/rolling.py</code>、<code>experiments/run_rolling.py</code>。</p>
+<table class="stack">
+<thead><tr><th>項目</th><th>設定</th></tr></thead>
+<tbody>
+<tr><td>預測起點</td><td>2018-03-01 到 2024-03-06 逐日前進，共 1,570 個</td></tr>
+<tr><td>重估</td><td>每個起點、每個視野各估一次</td></tr>
+<tr><td>預測目標</td><td>h 日累積 log 報酬，直接法</td></tr>
+<tr><td>視窗方案</td><td>固定 252（主）、756、1260 天；擴張；衰減（半衰期 252、756 天）</td></tr>
+<tr><td>視野</td><td>1、5、10、22 個交易日</td></tr>
+<tr><td>模型（第一批）</td><td>RW、帶漂移 RW、Ridge、Ridge + 理論特徵、各國 OLS（利差）、各國 OLS（遠期溢價）</td></tr>
+<tr><td>超參數</td><td>Ridge α = 10、20 個落後期，沿用原設定</td></tr>
+<tr><td>指標</td><td>log 報酬誤差的 RMSE 比、MAE 比；DM（MSE）與 Clark–West，單尾、NW lag = h</td></tr>
+</tbody>
+</table>
+
+<h2 id="results">第一批結果</h2>
+<p class="big">六種估計視窗 × 五個模型 × 四個視野，共 120 個組合，<b>沒有一個顯著優於 RW</b>；而且視窗越短越差。</p>
+<div class="scroll"><table class="heat">
+<caption>面板 RMSE 比（模型／RW，11 國合併，1,570 個起點）。小於 1 優於 RW（灰底）；紅色越深越差；† 為 DM 或 Clark–West 單尾 p &lt; 0.10。</caption>
+<thead><tr><th>模型</th><th>h</th><th>固定 252</th><th>固定 756</th><th>固定 1260</th><th>擴張</th><th>衰減 HL252</th><th>衰減 HL756</th></tr></thead><tbody><tr><th scope="row" rowspan="4">帶漂移 RW</th><td>1</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0020</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0009</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0000</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0009</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0003</td></tr><tr><td>5</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0106</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0046</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0007</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0048</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0013</td></tr><tr><td>10</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0209</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0088</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0013</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0094</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0024</td></tr><tr><td>22</td><td class="num" style="background:rgb(228 0 43 / 0.25)">1.0462</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0168</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0024</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0005</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0197</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0045</td></tr><tr><th scope="row" rowspan="4">Ridge（報酬）</th><td>1</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0010</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0005</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:var(--soft)">0.9998†</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td></tr><tr><td>5</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0062</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0031</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0003</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0028</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0007</td></tr><tr><td>10</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0121</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0054</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0051</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0011</td></tr><tr><td>22</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0274</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0106</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0011</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0006</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0123</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0026</td></tr><tr><th scope="row" rowspan="4">Ridge＋理論特徵</th><td>1</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0043</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0021</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0011</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0024</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0009</td></tr><tr><td>5</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0085</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0113</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0039</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0042</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0064</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0035</td></tr><tr><td>10</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0223</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0232</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0100</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0111</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0162</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0100</td></tr><tr><td>22</td><td class="num" style="background:rgb(228 0 43 / 0.30)">1.0547</td><td class="num" style="background:rgb(228 0 43 / 0.20)">1.0357</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0165</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0121</td><td class="num" style="background:rgb(228 0 43 / 0.20)">1.0356</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0162</td></tr><tr><th scope="row" rowspan="4">各國 OLS（利差）</th><td>1</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0097</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0036</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0015</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0005</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0024</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0009</td></tr><tr><td>5</td><td class="num" style="background:rgb(228 0 43 / 0.30)">1.0546</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0190</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0077</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0026</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0126</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0045</td></tr><tr><td>10</td><td class="num" style="background:rgb(228 0 43 / 0.50)">1.0914</td><td class="num" style="background:rgb(228 0 43 / 0.19)">1.0344</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0168</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0058</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0240</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0092</td></tr><tr><td>22</td><td class="num" style="background:rgb(228 0 43 / 0.55)">1.1968</td><td class="num" style="background:rgb(228 0 43 / 0.44)">1.0794</td><td class="num" style="background:rgb(228 0 43 / 0.24)">1.0440</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0163</td><td class="num" style="background:rgb(228 0 43 / 0.32)">1.0586</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0233</td></tr><tr><th scope="row" rowspan="4">各國 OLS（遠期溢價）</th><td>1</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0060</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0027</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0013</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0006</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0024</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0008</td></tr><tr><td>5</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0216</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0095</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0038</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0009</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0091</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0026</td></tr><tr><td>10</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0310</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0150</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0067</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0018</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0133</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0042</td></tr><tr><td>22</td><td class="num" style="background:rgb(228 0 43 / 0.38)">1.0687</td><td class="num" style="background:rgb(228 0 43 / 0.18)">1.0327</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0159</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0050</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0305</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0097</td></tr></tbody></table></div>
+<ul>
+<li><b>唯一接近顯著</b>：擴張視窗的 Ridge（報酬）h = 1，RMSE 比 0.9998，DM p = 0.115、Clark–West p = 0.068，改善 0.02%，沒有經濟意義。</li>
+<li><b>視窗越短越差</b>：每個模型都是固定 252 天最差，擴張或長視窗最接近 RW。推論：短視窗的係數估計誤差蓋過了「參數跟上近期市況」的好處，也就是 Pesaran–Timmermann (2007) 的偏差—變異取捨中，變異那一邊佔上風。</li>
+<li><b>衰減權重</b>介於兩者之間，沒有一組優於擴張視窗。</li>
+<li><b>理論特徵</b>在所有視窗下都讓 Ridge 變差。</li>
+<li><b>分國</b> 1,320 格：129 格 &lt; 1，DM p &lt; 0.05 的 0 格；各國最好的一格都在 0.98 以上。<b>分年度</b>：沒有哪一年哪一種視窗持續優於 RW。</li>
+<li><b>神經網路</b>：滾動版本已寫好並試跑 12 個起點（只為測程式，3 個 epoch 沒訓練完，不是結論）。正式結果見下一節。</li>
+</ul>
+
+<h2 id="full">改善方案與完整實驗</h2>
+<p class="big">加入事前調參、神經網路、線上續訓與跨貨幣因子後，<b>仍沒有模型在經濟上有意義地優於 RW</b>。唯一通過多重比較的同日 PCA 因子（h = 1），改善全部來自 KRW、TWD 的定盤時差。</p>
+<div class="steps">
+<div><b>事前調參、凍結</b>調參期 2015-03 到樣本外前，目標日不進入樣本外；每個（模型, 視窗）選一組超參數後凍結。</div>
+<div><b>神經網路</b>NLinear、DLinear、PatchTST；輸出層初始化為 0（起點即 RW），每週重新訓練，或每個起點以 1 epoch 線上續訓。</div>
+<div><b>跨貨幣 PCA 因子</b>11 國日報酬前 3 個主成分，每個起點重估載荷；分「同日」與「延後 1 日」兩版，後者排除定盤時差。</div>
+<div><b>多重比較與狀態</b>每個視野 Holm 校正＋Hansen SPA（stationary bootstrap，B = 2,000）；依前 22 天波動分高低兩種狀態。</div>
+</div>
+<div class="scroll"><table class="heat"><caption>調參後的線性模型：面板 RMSE 比。★ 事前選定的視窗；† DM 或 Clark–West 單尾 p &lt; 0.10；‡ Holm 校正後 p &lt; 0.05。</caption><thead><tr><th>模型</th><th>視窗</th><th>超參數</th><th>h=1</th><th>h=5</th><th>h=10</th><th>h=22</th></tr></thead><tbody><tr><th scope="row" rowspan="6">Ridge（報酬）</th><td>固定 252</td><td>alpha=10, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0010</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0062</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0121</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0274</td></tr><tr><td>固定 756</td><td>alpha=1, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0005</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0035</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0061</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0116</td></tr><tr><td>固定 1260</td><td>alpha=0.1, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0038</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0050</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0013</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0034</td></tr><tr><td>擴張 ★</td><td>alpha=0.01, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:var(--soft)">0.9989†</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0003</td></tr><tr><td>衰減 HL252</td><td>alpha=1, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0003</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0032</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0053</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0131</td></tr><tr><td>衰減 HL756</td><td>alpha=0.1, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0008</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0011</td><td class="num" style="background:var(--soft)">0.9996</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0028</td></tr><tr><th scope="row" rowspan="6">Ridge＋理論特徵</th><td>固定 252</td><td>alpha=1000, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0030</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0042</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0145</td><td class="num" style="background:rgb(228 0 43 / 0.25)">1.0446</td></tr><tr><td>固定 756</td><td>alpha=1, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0021</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0117</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0235</td><td class="num" style="background:rgb(228 0 43 / 0.20)">1.0366</td></tr><tr><td>固定 1260</td><td>alpha=0.1, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.03)">1.0049</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0086</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0113</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0190</td></tr><tr><td>擴張 ★</td><td>alpha=0.01, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0010</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0045</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0100</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0119</td></tr><tr><td>衰減 HL252</td><td>alpha=1000, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0017</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0028</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0100</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0275</td></tr><tr><td>衰減 HL756</td><td>alpha=0.1, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0017</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0042</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0088</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0165</td></tr><tr><th scope="row" rowspan="6">Ridge＋PCA 因子（同日）</th><td>固定 252</td><td>alpha=100000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0020</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0100</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0194</td><td class="num" style="background:rgb(228 0 43 / 0.24)">1.0433</td></tr><tr><td>固定 756</td><td>alpha=100000, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0008</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0044</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0078</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0144</td></tr><tr><td>固定 1260</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:var(--soft)">0.9991†</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0014</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0009</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0023</td></tr><tr><td>擴張 ★</td><td>alpha=100000, n_lags=5</td><td class="num" style="background:var(--soft)">0.9996†‡</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0001</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td></tr><tr><td>衰減 HL252</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0006</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0043</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0080</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0186</td></tr><tr><td>衰減 HL756</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:var(--soft)">0.9994†</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0010</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0017</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0041</td></tr><tr><th scope="row" rowspan="6">Ridge＋PCA 因子（延後 1 日）</th><td>固定 252</td><td>alpha=100000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0020</td><td class="num" style="background:rgb(228 0 43 / 0.05)">1.0100</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0195</td><td class="num" style="background:rgb(228 0 43 / 0.24)">1.0433</td></tr><tr><td>固定 756</td><td>alpha=100000, n_lags=20</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0009</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0044</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0078</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0144</td></tr><tr><td>固定 1260</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0018</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0011</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0023</td></tr><tr><td>擴張 ★</td><td>alpha=100000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0000</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0002</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0004</td></tr><tr><td>衰減 HL252</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0010</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0044</td><td class="num" style="background:rgb(228 0 43 / 0.04)">1.0081</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0186</td></tr><tr><td>衰減 HL756</td><td>alpha=10000, n_lags=5</td><td class="num" style="background:rgb(228 0 43 / 0.00)">1.0003</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0013</td><td class="num" style="background:rgb(228 0 43 / 0.01)">1.0018</td><td class="num" style="background:rgb(228 0 43 / 0.02)">1.0040</td></tr></tbody></table></div>
+<ul>
+<li>調參期內只有 Ridge（報酬）、Ridge＋理論特徵在擴張視窗勝過 RW，且選到網格下限 α = 0.01；樣本外沒有比預設 α = 10 好。</li>
+<li>PCA 模型選到 α = 10⁴–10⁵，係數接近 0，等於退化成 RW。</li>
+</ul>
+<div class="scroll"><table class="heat"><caption>神經網路：面板 RMSE 比。NLinear 固定 756 與 DLinear（線上）固定 252 的 † 只來自 Clark–West，DM p 接近 1。</caption><thead><tr><th>模型</th><th>視窗</th><th>超參數</th><th>h=1</th><th>h=5</th><th>h=10</th><th>h=22</th></tr></thead><tbody><tr><th scope="row" rowspan="5">NLinear</th><td>固定 252</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0139</td><td class="num" style="background:rgb(228 0 43 / 0.18)">1.0332</td><td class="num" style="background:rgb(228 0 43 / 0.31)">1.0569</td><td class="num" style="background:rgb(228 0 43 / 0.55)">1.1209</td></tr><tr><td>固定 756</td><td>epochs=30, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0129†</td><td class="num" style="background:rgb(228 0 43 / 0.20)">1.0365</td><td class="num" style="background:rgb(228 0 43 / 0.26)">1.0465</td><td class="num" style="background:rgb(228 0 43 / 0.25)">1.0462</td></tr><tr><td>固定 1260</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0127</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0118</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0175</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0167</td></tr><tr><td>擴張</td><td>epochs=10, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0115</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0158</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0150</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0214</td></tr><tr><td>衰減 HL756 ★</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0236</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0221</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0214</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0216</td></tr><tr><th scope="row" rowspan="5">DLinear</th><td>固定 252</td><td>epochs=10, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0306</td><td class="num" style="background:rgb(228 0 43 / 0.35)">1.0630</td><td class="num" style="background:rgb(228 0 43 / 0.51)">1.0933</td><td class="num" style="background:rgb(228 0 43 / 0.55)">1.1359</td></tr><tr><td>固定 756</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0223</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0302</td><td class="num" style="background:rgb(228 0 43 / 0.22)">1.0402</td><td class="num" style="background:rgb(228 0 43 / 0.24)">1.0430</td></tr><tr><td>固定 1260</td><td>epochs=10, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.14)">1.0251</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0273</td><td class="num" style="background:rgb(228 0 43 / 0.16)">1.0289</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0230</td></tr><tr><td>擴張 ★</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0158</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0139</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0117</td><td class="num" style="background:rgb(228 0 43 / 0.07)">1.0136</td></tr><tr><td>衰減 HL756</td><td>epochs=3, lr=0.001</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0240</td><td class="num" style="background:rgb(228 0 43 / 0.10)">1.0180</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0238</td><td class="num" style="background:rgb(228 0 43 / 0.13)">1.0242</td></tr><tr><th scope="row" rowspan="2">PatchTST</th><td>固定 252</td><td>epochs=10, lr=0.0003</td><td class="num" style="background:rgb(228 0 43 / 0.08)">1.0147</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0269</td><td class="num" style="background:rgb(228 0 43 / 0.21)">1.0386</td><td class="num" style="background:rgb(228 0 43 / 0.47)">1.0851</td></tr><tr><td>固定 1260 ★</td><td>epochs=10, lr=0.0003</td><td class="num" style="background:rgb(228 0 43 / 0.12)">1.0223</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0107</td><td class="num" style="background:rgb(228 0 43 / 0.06)">1.0113</td><td class="num" style="background:rgb(228 0 43 / 0.09)">1.0162</td></tr><tr><th scope="row" rowspan="2">NLinear（線上）</th><td>固定 252</td><td>epochs=3, lr=0.001；每起點 1 epoch 續訓</td><td class="num" style="background:rgb(228 0 43 / 0.21)">1.0381</td><td class="num" style="background:rgb(228 0 43 / 0.35)">1.0640</td><td class="num" style="background:rgb(228 0 43 / 0.51)">1.0925</td><td class="num" style="background:rgb(228 0 43 / 0.55)">1.1420</td></tr><tr><td>固定 1260</td><td>epochs=3, lr=0.001；每起點 1 epoch 續訓</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0276</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0300</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0267</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0209</td></tr><tr><th scope="row" rowspan="2">DLinear（線上）</th><td>固定 252</td><td>epochs=10, lr=0.001；每起點 1 epoch 續訓</td><td class="num" style="background:rgb(228 0 43 / 0.34)">1.0617†</td><td class="num" style="background:rgb(228 0 43 / 0.42)">1.0764</td><td class="num" style="background:rgb(228 0 43 / 0.54)">1.0978</td><td class="num" style="background:rgb(228 0 43 / 0.55)">1.1430</td></tr><tr><td>固定 1260</td><td>epochs=10, lr=0.001；每起點 1 epoch 續訓</td><td class="num" style="background:rgb(228 0 43 / 0.18)">1.0330</td><td class="num" style="background:rgb(228 0 43 / 0.17)">1.0305</td><td class="num" style="background:rgb(228 0 43 / 0.15)">1.0276</td><td class="num" style="background:rgb(228 0 43 / 0.11)">1.0199</td></tr></tbody></table></div>
+<ul>
+<li>所有神經網路在所有視窗、視野都比 RW 差 1%–14%；長視窗較好、固定 252 天最差。線上續訓沒有比每週重訓好，PatchTST 也沒有比 NLinear、DLinear 好。</li>
+</ul>
+<h3>多重比較</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>h</th><th>SPA p（全部 88 個候選）</th><th>SPA p（排除同日 PCA，82 個）</th></tr></thead><tbody>
+<tr><td>1</td><td class="no">0.015</td><td>0.612</td></tr><tr><td>5</td><td>1.000</td><td>1.000</td></tr><tr><td>10</td><td>0.813</td><td>0.813</td></tr><tr><td>22</td><td>1.000</td><td>1.000</td></tr></tbody></table></div>
+<div class="note">h = 1 的拒絕完全來自同日 PCA。分國看，改善只出現在 KRW（固定 1260：0.985）與 TWD（0.987），其他 9 國在 0.9997–1.0016；因子延後 1 日後回到 0.999、0.998。這是資料取價時間不同步，不是可用的經濟資訊，和先前延伸實驗的結論一致。</div>
+<h3>波動狀態</h3>
+<ul>
+<li>352 個（模型, 視窗, 視野）中，高波動期 RMSE 比 &lt; 1 的有 7 個、低波動期 44 個，都在 0.997–1.000 之間；72% 的組合在高波動期較差。</li>
+<li>沒有哪一類模型只在某一種狀態下穩定優於 RW。</li>
+</ul>
+<h3>限制</h3>
+<ul>
+<li>Ridge 的 α 碰到網格下限（0.01）、PCA 碰到上限（10⁵，即退化成 RW）。</li>
+<li>神經網路只調 epochs；PatchTST 每次訓練 1–2 分鐘，只跑固定 252、1260 兩種視窗。</li>
+<li>調參期起點間隔 5–40 天，比樣本外的逐日起點粗。</li>
+</ul>
+
+<h2 id="open">待決定事項</h2>
+<ol>
+<li><b>深度模型的視窗</b>：已跑 252、756、1260 天、擴張與衰減，252 天最差；主設計用哪一種需和老師確認。</li>
+<li><b>深度模型的重估頻率</b>：每週重訓與每日線上續訓結論相同；是否要求每日完整重訓需和老師確認。</li>
+<li><b>視野</b>：1、5、10、22 天是預設，需和老師確認。</li>
+<li><b>資料更新</b>：目前到 2024-04-05；更新後多出約兩年沒用過的樣本外期間。</li>
+</ol>
+
+<h2 id="refs">文獻</h2>
+<ul class="refs">
+<li>Meese &amp; Rogoff (1983), J. Int. Econ.</li>
+<li>Pesaran &amp; Timmermann (2007), Selection of estimation window in the presence of breaks, J. Econometrics</li>
+<li>Pesaran, Pick &amp; Pranovich (2013), Optimal forecasts in the presence of structural breaks, J. Econometrics</li>
+<li>Giraitis, Kapetanios &amp; Price (2013), Adaptive forecasting in the presence of recent and ongoing structural change, J. Econometrics</li>
+<li>Byrne, Korobilis &amp; Ribeiro (2016), Exchange rate predictability in a changing world, J. Int. Money Finance</li>
+<li>Raftery, Kárný &amp; Ettler (2010), Dynamic model averaging, Technometrics；Koop &amp; Korobilis (2012), Int. Econ. Rev.</li>
+<li>Gama et al. (2014), A survey on concept drift adaptation, ACM Computing Surveys</li>
+<li>Hansen (2005), A test for superior predictive ability, JBES；Holm (1979), Scand. J. Stat.；Politis &amp; Romano (1994), The stationary bootstrap, JASA</li>
+<li>FSNet (ICLR 2023)、OneNet (NeurIPS 2023)、RevIN (ICLR 2022)、Non-stationary Transformers (NeurIPS 2022)</li>
+</ul>
+</main>
+<script>
+{
+const el=document.getElementById('roll');
+const rows=[0,1,2,3,4].map(i=>{const s=8+i*4.5,w=62;return `<div class="row"><span>第 ${i+1} 次</span><div class="track"><div class="win" style="left:${s}%;width:${w}%"></div><div class="fc" style="left:${s+w+0.6}%"></div></div></div>`});
+el.innerHTML=rows.join('');
+}
+</script>
+</body>
+</html>

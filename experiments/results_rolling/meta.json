@@ -1,0 +1,44 @@
+{
+  "arms": [
+    "roll252",
+    "roll756",
+    "roll1260",
+    "expanding",
+    "decay252",
+    "decay756"
+  ],
+  "horizons": [
+    1,
+    5,
+    10,
+    22
+  ],
+  "oos_start": "2018-03-01",
+  "first_origin": "2018-03-01",
+  "last_origin": "2024-03-06",
+  "n_origins": 1570,
+  "n_lags": 20,
+  "feat_lag": 1,
+  "nations": [
+    "australia",
+    "canada",
+    "denmark",
+    "eurozone",
+    "japan",
+    "norway",
+    "south_korea",
+    "sweden",
+    "switzerland",
+    "taiwan",
+    "uk"
+  ],
+  "seconds": {
+    "roll252": 261.7,
+    "roll756": 574.5,
+    "roll1260": 456.4,
+    "expanding": 974.7,
+    "decay252": 1471.9,
+    "decay756": 1777.6
+  },
+  "loss": "log 點誤差；DM（MSE）與 CW 單尾、NW lag = h；面板損失先對貨幣取平均"
+}

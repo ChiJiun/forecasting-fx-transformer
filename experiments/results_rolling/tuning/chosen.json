@@ -1,0 +1,160 @@
+{
+  "dlinear": {
+    "decay756": {
+      "epochs": 3,
+      "lr": 0.001
+    },
+    "expanding": {
+      "epochs": 3,
+      "lr": 0.001
+    },
+    "roll1260": {
+      "epochs": 10,
+      "lr": 0.001
+    },
+    "roll252": {
+      "epochs": 10,
+      "lr": 0.001
+    },
+    "roll756": {
+      "epochs": 3,
+      "lr": 0.001
+    }
+  },
+  "nlinear": {
+    "decay756": {
+      "epochs": 3,
+      "lr": 0.001
+    },
+    "expanding": {
+      "epochs": 10,
+      "lr": 0.001
+    },
+    "roll1260": {
+      "epochs": 3,
+      "lr": 0.001
+    },
+    "roll252": {
+      "epochs": 3,
+      "lr": 0.001
+    },
+    "roll756": {
+      "epochs": 30,
+      "lr": 0.001
+    }
+  },
+  "patchtst": {
+    "roll1260": {
+      "epochs": 10,
+      "lr": 0.0003
+    },
+    "roll252": {
+      "epochs": 10,
+      "lr": 0.0003
+    }
+  },
+  "ridge_pca": {
+    "decay252": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "decay756": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "expanding": {
+      "alpha": 100000.0,
+      "n_lags": 5
+    },
+    "roll1260": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "roll252": {
+      "alpha": 100000.0,
+      "n_lags": 5
+    },
+    "roll756": {
+      "alpha": 100000.0,
+      "n_lags": 20
+    }
+  },
+  "ridge_pca_lag1": {
+    "decay252": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "decay756": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "expanding": {
+      "alpha": 100000.0,
+      "n_lags": 5
+    },
+    "roll1260": {
+      "alpha": 10000.0,
+      "n_lags": 5
+    },
+    "roll252": {
+      "alpha": 100000.0,
+      "n_lags": 5
+    },
+    "roll756": {
+      "alpha": 100000.0,
+      "n_lags": 20
+    }
+  },
+  "ridge_returns": {
+    "decay252": {
+      "alpha": 1.0,
+      "n_lags": 20
+    },
+    "decay756": {
+      "alpha": 0.1,
+      "n_lags": 5
+    },
+    "expanding": {
+      "alpha": 0.01,
+      "n_lags": 5
+    },
+    "roll1260": {
+      "alpha": 0.1,
+      "n_lags": 20
+    },
+    "roll252": {
+      "alpha": 10.0,
+      "n_lags": 20
+    },
+    "roll756": {
+      "alpha": 1.0,
+      "n_lags": 20
+    }
+  },
+  "ridge_returns_feat": {
+    "decay252": {
+      "alpha": 1000.0,
+      "n_lags": 20
+    },
+    "decay756": {
+      "alpha": 0.1,
+      "n_lags": 5
+    },
+    "expanding": {
+      "alpha": 0.01,
+      "n_lags": 5
+    },
+    "roll1260": {
+      "alpha": 0.1,
+      "n_lags": 20
+    },
+    "roll252": {
+      "alpha": 1000.0,
+      "n_lags": 20
+    },
+    "roll756": {
+      "alpha": 1.0,
+      "n_lags": 20
+    }
+  }
+}
