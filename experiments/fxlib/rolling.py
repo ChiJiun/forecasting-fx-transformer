@@ -96,15 +96,32 @@ def wridge(X, y, w, alpha, penalize_mask=None):
 
 
 # ---------------------------------------------------------------- 模型
-class RW:
+class Linear:
+    """線性模型的共同介面。fit 只用起點 t 以前的資料估計參數；predict 用這組參數在起點 t' ≥ t 預測，
+    輸入仍是 t' 當下已知的資料。forecast = 在同一個起點估計並預測（每個起點重估）。"""
+
+    def fit(self, D, t, h, lo, hi, w):
+        raise NotImplementedError
+
+    def predict(self, D, t, h, state):
+        raise NotImplementedError
+
+    def forecast(self, D, t, h, lo, hi, w):
+        return self.predict(D, t, h, self.fit(D, t, h, lo, hi, w))
+
+
+class RW(Linear):
     """無漂移隨機漫步：預測 h 日累積報酬為 0。"""
     name = "random_walk"
 
-    def forecast(self, D, t, h, lo, hi, w):
+    def fit(self, D, t, h, lo, hi, w):
+        return None
+
+    def predict(self, D, t, h, state):
         return np.zeros(D["logfx"].shape[0])
 
 
-class Drift:
+class Drift(Linear):
     """帶漂移的 RW：各貨幣在估計視窗內的（加權）平均日報酬 × h。
 
     日報酬取 h=1 的同一個視窗，所以不同 h 的漂移率相同。"""
@@ -113,17 +130,18 @@ class Drift:
     def __init__(self, arm):
         self.arm = arm
 
-    def forecast(self, D, t, h, lo, hi, w):
+    def fit(self, D, t, h, lo, hi, w):
         lo1, hi1, w1 = self.arm.sample(t, 1, D["s_min"])
         r1 = D["y"][1][:, lo1:hi1 + 1]          # r_{s+1}，s+1 ∈ 視窗
         if w1 is None:
-            mu = np.nanmean(r1, axis=1)
-        else:
-            mu = np.nansum(r1 * w1, axis=1) / w1.sum()
-        return mu * h
+            return np.nanmean(r1, axis=1)
+        return np.nansum(r1 * w1, axis=1) / w1.sum()
+
+    def predict(self, D, t, h, state):
+        return state * h
 
 
-class RidgePooled:
+class RidgePooled(Linear):
     """11 個貨幣共用一組係數的 Ridge：y_{s,h} ~ 過去 n_lags 個日報酬（＋理論特徵）。
 
     報酬不標準化、特徵用訓練樣本標準化；每個起點、每個視野各估一次。
@@ -135,24 +153,30 @@ class RidgePooled:
         self.n_lags = n_lags
         self.name = "ridge_returns_feat" if use_feats else "ridge_returns"
 
-    def forecast(self, D, t, h, lo, hi, w):
+    def fit(self, D, t, h, lo, hi, w):
         N = D["logfx"].shape[0]
         k = self.n_lags
         Xl = D["lagret"][:, lo:hi + 1, -k:].reshape(-1, k)
         yv = D["y"][h][:, lo:hi + 1].reshape(-1)
-        x0 = D["lagret"][:, t, -k:]
+        fm = fs = None
         if self.use_feats:
             F = D["feat"][:, lo:hi + 1].reshape(-1, 3)
             fm, fs = F.mean(0), F.std(0) + 1e-12
             Xl = np.concatenate([Xl, (F - fm) / fs], axis=1)
-            x0 = np.concatenate([x0, (D["feat"][:, t] - fm) / fs], axis=1)
         ww = None if w is None else np.tile(w, N)
         ok = np.isfinite(yv) & np.isfinite(Xl).all(1)
         a, b = wridge(Xl[ok], yv[ok], None if ww is None else ww[ok], self.alpha)
+        return a, b, fm, fs
+
+    def predict(self, D, t, h, state):
+        a, b, fm, fs = state
+        x0 = D["lagret"][:, t, -self.n_lags:]
+        if self.use_feats:
+            x0 = np.concatenate([x0, (D["feat"][:, t] - fm) / fs], axis=1)
         return a + x0 @ b
 
 
-class RidgePCA:
+class RidgePCA(Linear):
     """跨貨幣共同因子模型：各貨幣分別 Ridge，預測變數 = 自身過去 n_lags 個日報酬
     ＋ 11 國日報酬前 k 個主成分的過去 f_lags 天因子值。
 
@@ -167,12 +191,14 @@ class RidgePCA:
     def __init__(self, alpha=10.0, n_lags=5, k=3, f_lags=5, f_shift=0):
         self.alpha, self.n_lags, self.k, self.f_lags, self.f_shift = alpha, n_lags, k, f_lags, f_shift
         self.name = "ridge_pca" if f_shift == 0 else f"ridge_pca_lag{f_shift}"
-        self._cache = (None, None, None)          # (D, (t, lo), F)
+        self._load = (None, None, None)           # (D, (t, lo), 載荷)
+        self._fac = (None, None, None, None)      # (D, t, 載荷, F)
 
-    def _factors(self, D, t, lo):
+    def _loadings(self, D, t, lo):
+        """只用 t 以前的日報酬估計標準化參數與載荷。"""
         key = (t, lo)
-        if self._cache[0] is D and self._cache[1] == key:
-            return self._cache[2]
+        if self._load[0] is D and self._load[1] == key:
+            return self._load[2]
         r = D["r"]
         d0 = max(1, lo - self.f_lags - self.f_shift)
         R = r[:, d0:t + 1].T
@@ -180,9 +206,17 @@ class RidgePCA:
         mu, sd = R.mean(0), R.std(0) + 1e-12
         Z = (R - mu) / sd
         _, vec = np.linalg.eigh(Z.T @ Z / len(Z))
-        V = vec[:, ::-1][:, :self.k]
-        F = ((r[:, :t + 1].T - mu) / sd) @ V             # [t+1, k]，只算到 t
-        self._cache = (D, key, F)
+        load = (mu, sd, vec[:, ::-1][:, :self.k])
+        self._load = (D, key, load)
+        return load
+
+    def _factors(self, D, t, load):
+        c = self._fac
+        if c[0] is D and c[1] == t and c[2] is load:
+            return c[3]
+        mu, sd, V = load
+        F = ((D["r"][:, :t + 1].T - mu) / sd) @ V        # [t+1, k]，只算到 t
+        self._fac = (D, t, load, F)
         return F
 
     def _design(self, D, F, s_idx, n):
@@ -194,13 +228,14 @@ class RidgePCA:
             cols.append(F[idx])
         return np.concatenate(cols, axis=1)
 
-    def forecast(self, D, t, h, lo, hi, w):
+    def fit(self, D, t, h, lo, hi, w):
         N = D["logfx"].shape[0]
         lo2 = max(lo, self.f_lags + self.f_shift + 1)
-        F = self._factors(D, t, lo2)
+        load = self._loadings(D, t, lo2)
+        F = self._factors(D, t, load)
         s_idx = np.arange(lo2, hi + 1)
         ww = None if w is None else w[lo2 - lo:]
-        out = np.full(N, np.nan)
+        coefs = [None] * N
         for n in range(N):
             X = self._design(D, F, s_idx, n)
             yv = D["y"][h][n, s_idx]
@@ -209,21 +244,32 @@ class RidgePCA:
                 continue
             m, sdv = X[ok].mean(0), X[ok].std(0) + 1e-12
             a, b = wridge((X[ok] - m) / sdv, yv[ok], None if ww is None else ww[ok], self.alpha)
+            coefs[n] = (a, b, m, sdv)
+        return load, coefs
+
+    def predict(self, D, t, h, state):
+        load, coefs = state
+        F = self._factors(D, t, load)
+        out = np.full(len(coefs), np.nan)
+        for n, c in enumerate(coefs):
+            if c is None:
+                continue
+            a, b, m, sdv = c
             x0 = self._design(D, F, np.array([t]), n)[0]
             out[n] = a + ((x0 - m) / sdv) @ b
         return out
 
 
-class OLSEach:
+class OLSEach(Linear):
     """各貨幣分別 OLS：y_{s,h} = a_n + b_n · x_{n,s}（x 為一個理論特徵）。"""
 
     def __init__(self, name, col):
         self.name = name
         self.col = col  # 0 rate_diff, 1 fwd_premium, 2 rate_diff_chg5
 
-    def forecast(self, D, t, h, lo, hi, w):
+    def fit(self, D, t, h, lo, hi, w):
         N = D["logfx"].shape[0]
-        out = np.full(N, np.nan)
+        ab = np.full((N, 2), np.nan)
         for n in range(N):
             x = D["feat"][n, lo:hi + 1, self.col]
             yv = D["y"][h][n, lo:hi + 1]
@@ -231,8 +277,11 @@ class OLSEach:
             if ok.sum() < 30:
                 continue
             a, b = wridge(x[ok, None], yv[ok], None if w is None else w[ok], 0.0)
-            out[n] = a + b[0] * D["feat"][n, t, self.col]
-        return out
+            ab[n] = a, b[0]
+        return ab
+
+    def predict(self, D, t, h, state):
+        return state[:, 0] + state[:, 1] * D["feat"][:, t, self.col]
 
 
 LINEAR_DEFAULTS = {

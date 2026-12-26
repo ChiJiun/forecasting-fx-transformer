@@ -254,7 +254,7 @@ PatchTST 每次訓練約 1–2 分鐘，只跑固定 252 與 1260 兩種視窗�
 
 ### 10.6 限制
 
-- **調參並非完全事前**：超參數值只由調參期決定，但下列設定是在看過 §9 第一批樣本外結果之後才加入的：神經網路輸出層零初始化、Ridge α 往下延伸到 0.01、PCA α 上限由 10⁴ 延伸到 10⁵（第一輪調參碰到上限後補跑；§9 不含 PCA 模型）。預期的偏誤方向是讓模型看起來較好，所以對「沒有模型優於 RW」這個主結論是保守的；這個理由不適用於同日 PCA 的顯著結果，而且 PCA 這項實際上方向相反（見下一點）。
+- **調參並非完全事前**：超參數值只由調參期決定，但下列設定是在看過 §9 第一批樣本外結果之後才加入的：神經網路輸出層零初始化、Ridge α 往下延伸到 0.01、PCA α 上限由 10⁴ 延伸到 10⁵（第一輪調參碰到上限後補跑；§9 不含 PCA 模型）。預期的偏誤方向是讓模型看起來較好，所以對「沒有模型優於 RW」這個主結論是保守的；這個理由不適用於同日 PCA 的顯著結果，而且就擴張視窗、h = 1 而言，PCA 這項實際上方向相反（見下一點）。
 - **同日 PCA 的 α 上限對照**：唯一顯著的同日 PCA 擴張視窗選到的正是延伸後的 10⁵。若不延伸網格，調參期會選到 α = 10⁴、落後期 5。以這組設定事後補跑擴張視窗、h = 1，RMSE 比為 0.9975（DM p < 0.001），改善比 10⁵ 的 0.9996 更大，仍只來自 KRW（0.969）、TWD（0.971），其他 9 國在 0.9996–1.0012；因子延後 1 日後為 1.0003，KRW 0.997、TWD 0.996（未校正 DM p = 0.030、0.006）。所以這個顯著結果不是延伸網格造成的；約九成的改善（以 MSE 計）在因子延後後消失，和定盤時差的解釋一致，但兩國仍有小幅殘留，時差無法完全解釋。其他視窗與視野沒有做對照。這組對照不列入候選與多重比較，數字在 `analysis/pca_alpha1e4_control.csv`（由兩次執行的 `summary_panel_*`、`summary_nation_*` 合併，`nation = ALL` 為面板）。
 - 線性模型的 α 網格在 Ridge 碰到下限（0.01）、PCA 碰到上限（10⁵，係數大幅收縮）；碰到下限代表可能還能再放寬。
 - 神經網路的超參數只調 epochs，lr、輸入長度、模型大小沿用預設；PatchTST 只有兩種視窗。
@@ -264,7 +264,7 @@ PatchTST 每次訓練約 1–2 分鐘，只跑固定 252 與 1260 兩種視窗�
 
 ### 10.7 重新產生預測值
 
-在 repo 根目錄依序執行；調參結果 `tuning/chosen.json` 已在 repo 內，不重做調參可跳過第 2 步。
+在 repo 根目錄依序執行；調參結果 `tuning/chosen.json` 已在 repo 內，不重做調參可跳過第 2 步。第 1、2 步的耗時以單執行緒計，請先設 `OMP_NUM_THREADS=1`、`MKL_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`（第 3 步會自動設定）。
 
 ```bash
 # 1. 第一批（§9）：六種視窗，單執行緒約 1.5 小時
@@ -285,7 +285,7 @@ python experiments/analyze_rolling.py
 
 - `tune_rolling.py` 會沿用 `tuning/` 內既有的結果；要完全重做需先移開 `tuning/tuning_*.csv`。
 - 線性模型可重現到浮點誤差；神經網路固定了隨機種子，但換機器或 PyTorch 版本時不保證逐位元相同。
-- §10.6 的 α = 10⁴ 對照：把 `{"ridge_pca": {"expanding": {"alpha": 10000.0, "n_lags": 5}}}` 存成設定檔（延後版改用 `ridge_pca_lag1`），執行 `run_rolling.py --arms expanding --models ridge_pca --config <設定檔> --horizons 1 --n-origins 1570 --tag pca1e4 --out <其他資料夾>`；輸出到其他資料夾，避免被 `analyze_rolling.py` 當成候選。
+- §10.6 的 α = 10⁴ 對照：把 `{"ridge_pca": {"expanding": {"alpha": 10000.0, "n_lags": 5}}}` 存成設定檔（延後版改用 `ridge_pca_lag1`），執行 `python experiments/run_rolling.py --arms expanding --models ridge_pca --config <設定檔> --horizons 1 --n-origins 1570 --tag pca1e4 --out <其他資料夾>`；輸出到其他資料夾，避免被 `analyze_rolling.py` 當成候選。
 - 防洩漏測試：`python experiments/tests/test_rolling_noleak.py`（t 之後的資料換成亂數，所有模型在 t 的預測不變）。
 
 ## 參考文獻

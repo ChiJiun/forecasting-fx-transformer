@@ -50,16 +50,25 @@ def get_origins(dates, T, horizons, period="oos", oos_start="2018-03-01", stride
     return np.arange(lo, hi + 1)[::stride]
 
 
-def run_arm(arm, D, origins, horizons, models, label=""):
+def run_arm(arm, D, origins, horizons, models, label="", refit_every=1):
+    """refit_every（只適用線性模型）：1＝每個起點重估；k＝每 k 個起點重估；0＝只在第一個起點估一次。
+    沒有重估的起點沿用上次的參數，輸入仍是該起點已知的資料。"""
     N = D["logfx"].shape[0]
     recs = []
     t0 = time.time()
+    states = {}
     for i, t in enumerate(origins):
+        refit = i == 0 or (refit_every > 0 and i % refit_every == 0)
         for h in horizons:
             lo, hi, w = arm.sample(t, h, D["s_min"])
             y = D["y"][h][:, t]
-            for m in models:
-                yhat = m.forecast(D, t, h, lo, hi, w)
+            for j, m in enumerate(models):
+                if refit_every == 1:
+                    yhat = m.forecast(D, t, h, lo, hi, w)
+                else:
+                    if refit:
+                        states[j, h] = m.fit(D, t, h, lo, hi, w)
+                    yhat = m.predict(D, t, h, states[j, h])
                 for n in range(N):
                     recs.append((m.name, h, n, t, y[n], yhat[n]))
         if (i + 1) % 250 == 0:
@@ -67,7 +76,7 @@ def run_arm(arm, D, origins, horizons, models, label=""):
     df = pd.DataFrame(recs, columns=["model", "h", "nation_id", "origin", "y", "yhat"])
     miss = df[df.yhat.isna()].groupby("model").size()
     if len(miss):
-        print(f"  [{arm.name}{label}] 警告：有缺值，彙總時以 RW 代替：{miss.to_dict()}", flush=True)
+        print(f"  [{arm.name}{label}] 警告：有缺值：{miss.to_dict()}", flush=True)
     return df, time.time() - t0
 
 
