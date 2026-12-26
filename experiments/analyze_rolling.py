@@ -3,15 +3,17 @@
 讀入 forecasts_<arm>[_<tag>].csv.gz（不含 smoke），每個（tag, 模型, 估計視窗）視為一個候選模型。
 
 輸出（results_rolling/analysis/）：
-    panel_all.csv   每個候選模型 × 視野：RMSE 比、MAE 比、DM、CW（單一檢定 p 值）與 Holm 校正後的 DM p 值
+    panel_all.csv   每個候選模型 × 視野：RMSE 比、MAE 比、DM、CW（單一檢定 p 值）與兩者各自 Holm 校正後的 p 值
+                    （dm_p_holm、cw_p_holm）
     spa.csv         每個視野一列：Hansen (2005) SPA 檢定，H0「所有候選模型都不優於 RW」
     regime.csv      依起點當下的事前波動（每日 11 國日報酬的跨國均方根，取過去 22 個交易日平均）分高／低兩組的 RMSE 比；
                     門檻 = 樣本外期間之前所有交易日的波動中位數（事前可知）
     ex_ante.csv     各模型「在調參期選出的估計視窗」在樣本外的結果（見 tune_rolling.py）
+    meta.json       設定、候選數（含／不含重複）與分波動狀態的組合計數
 
 檢定
 - 損失差 d_t = 11 國平均 [y² − (y − ŷ)²]，正值表示模型優於 RW。
-- DM：NW lag = h，單尾；Holm 校正在同一視野的所有候選模型之間做。
+- DM：NW lag = h，單尾；Holm 校正在同一視野的所有候選模型之間做（含重複）。
 - SPA：stationary bootstrap，平均區塊長度 max(10, 2h)，B = 2000，consistent 版本（SPA_c）。
 """
 import argparse
@@ -78,6 +80,21 @@ def holm(p):
         running = max(running, (m - rank) * p[i])
         adj[i] = min(1.0, running)
     return adj
+
+
+def unique_candidates(panel):
+    """四個視野的 RMSE 比與 DM 統計量都相同的候選視為重複（例：不需調參的模型在 base 與 tuned
+    各出現一次），每組只留一個。回傳 set[(tag, model, arm)]。"""
+    key = panel.rmse_ratio.round(12).astype(str) + "/" + panel.dm_t.round(9).astype(str)
+    wide = panel.assign(key=key).pivot(index=["tag", "model", "arm"], columns="h", values="key")
+    return set(wide.drop_duplicates().index)
+
+
+def regime_counts(reg):
+    w = reg.pivot(index=["tag", "model", "arm", "h"], columns="regime", values="rmse_ratio")
+    hi, lo = w["高波動"], w["低波動"]
+    return {"n": len(w), "high_below_1": int((hi < 1).sum()), "low_below_1": int((lo < 1).sum()),
+            "worse_in_high": int((hi > lo).sum())}
 
 
 def stationary_bootstrap_idx(T, B, block, rng):
@@ -183,7 +200,10 @@ def main():
             reg_rows.append({"tag": tag, "model": model, "arm": arm, "h": h, "regime": reg,
                              "rmse_ratio": np.sqrt(gr.e_m.sum() / gr.e_rw.sum()),
                              "n_origins": gr.origin.nunique()})
-    pd.DataFrame(reg_rows).to_csv(OUT / "regime.csv", index=False)
+    reg = pd.DataFrame(reg_rows)
+    reg.to_csv(OUT / "regime.csv", index=False)
+    uniq = unique_candidates(panel)
+    is_uniq = pd.MultiIndex.from_frame(reg[["tag", "model", "arm"]]).isin(uniq)
     n_hi = sum(v == "高波動" for v in regime.values())
     print(f"分波動：門檻 {thr:.5f}；高波動起點 {n_hi}／{len(regime)}", flush=True)
 
@@ -195,8 +215,12 @@ def main():
         sel.to_csv(OUT / "ex_ante.csv", index=False)
 
     meta = {"tags": sorted(df.tag.unique().tolist()), "n_candidates": int(len(panel) / 4),
+            "n_missing_forecasts": int(df.yhat.isna().sum()),
+            "n_unique": len(uniq),
+            "n_unique_excl_sync_pca": sum(m != "ridge_pca" for _, m, _ in uniq),
             "spa": {"B": args.B, "block": "max(10, 2h)"}, "regime_threshold": float(thr),
-            "regime_high_origins": int(n_hi), "regime_total_origins": len(regime)}
+            "regime_high_origins": int(n_hi), "regime_total_origins": len(regime),
+            "regime_counts": {"all": regime_counts(reg), "unique": regime_counts(reg[is_uniq])}}
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
 

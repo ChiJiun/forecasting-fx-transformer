@@ -161,17 +161,18 @@ class RidgePCA:
     - f_shift = 0：s 日的因子包含 s 日所有貨幣的報酬（資料集中 s 日已知）。
       亞洲貨幣（KRW、TWD）的取價時間早於倫敦，s 日其他貨幣的報酬含有它們 s+1 日才反映的資訊，
       這是先前延伸實驗發現的時差效果；f_shift = 1 只用到 s-1 日以前的因子，排除這個效果。
-    - 預測變數在訓練樣本內標準化。"""
+    - 預測變數在訓練樣本內標準化。
+    - 因子有快取，以 D 是否為同一物件判斷；D 視為不可變，不要原地修改。"""
 
     def __init__(self, alpha=10.0, n_lags=5, k=3, f_lags=5, f_shift=0):
         self.alpha, self.n_lags, self.k, self.f_lags, self.f_shift = alpha, n_lags, k, f_lags, f_shift
         self.name = "ridge_pca" if f_shift == 0 else f"ridge_pca_lag{f_shift}"
-        self._cache = (None, None)
+        self._cache = (None, None, None)          # (D, (t, lo), F)
 
     def _factors(self, D, t, lo):
         key = (t, lo)
-        if self._cache[0] == key:
-            return self._cache[1]
+        if self._cache[0] is D and self._cache[1] == key:
+            return self._cache[2]
         r = D["r"]
         d0 = max(1, lo - self.f_lags - self.f_shift)
         R = r[:, d0:t + 1].T
@@ -181,7 +182,7 @@ class RidgePCA:
         _, vec = np.linalg.eigh(Z.T @ Z / len(Z))
         V = vec[:, ::-1][:, :self.k]
         F = ((r[:, :t + 1].T - mu) / sd) @ V             # [t+1, k]，只算到 t
-        self._cache = (key, F)
+        self._cache = (D, key, F)
         return F
 
     def _design(self, D, F, s_idx, n):
@@ -308,6 +309,7 @@ class TorchRolling:
     - 不使用驗證集：epoch 數固定（需在樣本外期間前決定）。
     - refit_every=k：每 k 個起點重估一次，中間的起點用最近一次估計的模型（仍只用 t 以前的資訊）。
     - warm_start：重估時從上一次的權重開始訓練。
+    - 換了 D（不同物件）會丟掉已訓練的網路；D 視為不可變，不要原地修改。
     """
 
     def __init__(self, name, net_fn, arm, L=90, H=22, epochs=20, batch_size=256, lr=1e-3,
@@ -318,11 +320,14 @@ class TorchRolling:
         self.first_epochs = first_epochs or epochs   # warm start 時第一次估計的 epoch 數
         self.L, self.H, self.epochs, self.bs, self.lr = L, H, epochs, batch_size, lr
         self.loss, self.refit_every, self.warm_start, self.seed = loss, refit_every, warm_start, seed
-        self.net, self._t, self._path, self._n_seen = None, None, None, 0
+        self._D = None
 
     def _prepare(self, D):
-        if getattr(self, "_win", None) is not None:
+        if self._D is D:
             return
+        # 換了資料就丟掉舊資料的快取與已訓練的網路，避免沿用
+        self._D = D
+        self.net, self._t, self._path, self._n_seen, self._since = None, None, None, 0, 0
         lf = D["logfx"]
         N, T = lf.shape
         self._win = np.lib.stride_tricks.sliding_window_view(lf, self.L, axis=1)  # [N, T-L+1, L]
@@ -403,8 +408,6 @@ class TorchRolling:
                 self._path = self.net(x, torch.zeros(x.shape[0], self.L, 0)).numpy()
             self._t = t
         return self._path[:, h - 1]
-
-    _since = 0
 
 
 def _zero_head(net):

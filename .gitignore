@@ -232,3 +232,6 @@ wandb
 
 # 月頻實驗的樣本外預測（約 24 MB，可由 experiments/monthly/run_monthly.py 重新產生）
 experiments/results_monthly/forecasts*.csv
+
+# 日頻滾動重估的逐筆預測（約 108 MB，可由 experiments/run_rolling.py、launch_rolling.py 重新產生）
+experiments/results_rolling/forecasts_*.csv.gz
