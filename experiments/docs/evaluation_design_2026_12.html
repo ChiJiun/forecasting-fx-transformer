@@ -57,7 +57,7 @@ table.heat{min-width:720px}table.heat caption{caption-side:top;text-align:left;c
 <p class="sub">匯率預測研究：2026-12-16 討論結論、現況盤點與新實驗設計</p>
 </header>
 <nav class="scroll">
-<a href="#meeting">討論重點</a><a href="#diff">理解異同</a><a href="#current">現有實驗</a><a href="#upstream">原專案</a><a href="#inventory">資料與模型</a><a href="#recency">近期加權</a><a href="#design">新實驗</a><a href="#results">第一批結果</a><a href="#full">完整實驗</a><a href="#open">待決定</a><a href="#refs">文獻</a>
+<a href="#meeting">討論重點</a><a href="#diff">理解異同</a><a href="#current">現有實驗</a><a href="#upstream">原專案</a><a href="#inventory">資料與模型</a><a href="#recency">近期加權</a><a href="#design">新實驗</a><a href="#results">第一批結果</a><a href="#full">完整實驗</a><a href="#refit">重估頻率</a><a href="#stale">資料問題</a><a href="#open">待決定</a><a href="#refs">文獻</a>
 </nav>
 
 <section class="lead">
@@ -67,6 +67,8 @@ table.heat{min-width:720px}table.heat caption{caption-side:top;text-align:left;c
 <li>原專案的 Transformer 類實驗只有一次切分、一個預測起點，不能支持「贏過 RW」的結論。</li>
 <li>新框架第一批結果：六種視窗 × 五個計量／線性模型 × 四個視野，<b>沒有一個顯著優於 RW</b>，而且固定 252 天反而最差。</li>
 <li>加入事前調參（例外見<a href="#limits">限制</a>）、神經網路、線上續訓、跨貨幣 PCA 因子與多重比較後，<b>結論不變</b>；唯一通過多重比較的同日 PCA 因子，改善只出現在 KRW、TWD，主要來自定盤時差。</li>
+<li>擴張視窗下，參數凍結、每年或每天重估<b>沒有顯著差別</b>；固定 252 天下，凍結全部較差，但只有各國 OLS 顯著（<a href="#refit">重估頻率對照</a>）。</li>
+<li>CAD 利率自 2021-10 起停在 0.12%，用到利差的模型受影響，<b>尚未修正</b>（<a href="#stale">資料問題</a>）。</li>
 </ol>
 <figure>
 <div class="roll" id="roll"></div>
@@ -218,6 +220,30 @@ table.heat{min-width:720px}table.heat caption{caption-side:top;text-align:left;c
 <li>Ridge 的 α 碰到網格下限（0.01）、PCA 碰到上限（10⁵）。</li>
 <li>神經網路只調 epochs；PatchTST 每次訓練 1–2 分鐘，只跑固定 252、1260 兩種視窗。</li>
 <li>調參期起點間隔 5–40 天，比樣本外的逐日起點粗；神經網路只用單一隨機種子。</li>
+</ul>
+
+<h2 id="refit">重估頻率對照</h2>
+<p class="big">用擴張視窗時，更不更新參數沒有顯著差別（h = 1 差距在 0.03% 以內）；用固定 252 天時，<b>凍結參數一律較差</b>，但只有各國 OLS 達到顯著。</p>
+<p>同一組線性模型、同樣 1,570 個起點，只改參數更新的時點：只在 2018-03-01 估一次就凍結、每 252 個起點重估、每個起點重估。主要檢定（h = 1、凍結對每天、兩種視窗 × 7 個模型，Holm 校正）在執行前寫定。</p>
+<div class="scroll"><table class="heat"><caption>凍結相對於每天重估的 RMSE 比；大於 1 表示凍結較差。‡ Holm 校正後 p &lt; 0.05。</caption><thead><tr><th>視窗</th><th>模型</th><th>h=1</th><th>h=5</th><th>h=10</th><th>h=22</th></tr></thead><tbody><tr><td>固定 252</td><td>Ridge（報酬）</td><td class="num">1.0015</td><td class="num">1.0083</td><td class="num">1.0203</td><td class="num">1.0431</td></tr><tr><td>固定 252</td><td>Ridge + 理論特徵</td><td class="num">1.0008</td><td class="num">1.0142</td><td class="num">1.0243</td><td class="num">1.0466</td></tr><tr><td>固定 252</td><td>PCA 因子（同日）</td><td class="num">1.0009</td><td class="num">1.0061</td><td class="num">1.0163</td><td class="num">1.0357</td></tr><tr><td>固定 252</td><td>PCA 因子（延後 1 日）</td><td class="num">1.0009</td><td class="num">1.0061</td><td class="num">1.0163</td><td class="num">1.0357</td></tr><tr><td>固定 252</td><td>帶漂移 RW</td><td class="num">1.0009</td><td class="num">1.0037</td><td class="num">1.0092</td><td class="num">1.0240</td></tr><tr><td>固定 252</td><td>各國 OLS（遠期溢價）</td><td class="num">1.0019</td><td class="num">1.0176</td><td class="num">1.0561‡</td><td class="num">1.0677</td></tr><tr><td>固定 252</td><td>各國 OLS（利差）</td><td class="num">1.0968‡</td><td class="num">1.8400‡</td><td class="num">2.8108‡</td><td class="num">3.8820‡</td></tr><tr><td>擴張</td><td>Ridge（報酬）</td><td class="num">0.9998</td><td class="num">0.9998</td><td class="num">1.0000</td><td class="num">0.9999</td></tr><tr><td>擴張</td><td>Ridge + 理論特徵</td><td class="num">1.0000</td><td class="num">1.0018</td><td class="num">1.0038</td><td class="num">1.0057</td></tr><tr><td>擴張</td><td>PCA 因子（同日）</td><td class="num">1.0001</td><td class="num">0.9998</td><td class="num">0.9997</td><td class="num">0.9996</td></tr><tr><td>擴張</td><td>PCA 因子（延後 1 日）</td><td class="num">1.0000</td><td class="num">0.9997</td><td class="num">0.9997</td><td class="num">0.9996</td></tr><tr><td>擴張</td><td>帶漂移 RW</td><td class="num">0.9999</td><td class="num">0.9997</td><td class="num">0.9995</td><td class="num">0.9992</td></tr><tr><td>擴張</td><td>各國 OLS（遠期溢價）</td><td class="num">1.0001</td><td class="num">1.0002</td><td class="num">1.0009</td><td class="num">1.0034</td></tr><tr><td>擴張</td><td>各國 OLS（利差）</td><td class="num">1.0003</td><td class="num">1.0016</td><td class="num">1.0051</td><td class="num">1.0208</td></tr></tbody></table></div>
+<ul>
+<li><b>各國 OLS（利差）、固定 252 天、h = 1</b>：1.0968；扣除加拿大的錯誤利率後為 1.0188，仍顯著。之後的利差大多超出那 252 天的範圍，凍結的係數等於在外插。</li>
+<li><b>其他視窗</b>：除了各國 OLS（利差），比值在 0.986–1.016 之間，沒有一個顯著。</li>
+<li><b>對 RW</b>：不論怎麼更新，顯著優於 RW 的仍只有同日 PCA、h = 1，主要來自定盤時差。</li>
+<li><b>限制</b>：差異不顯著不等於參數不會過時，因為這些模型的預測本來就接近 RW；凍結也只有一個估計時點。神經網路沒有做凍結版本。</li>
+</ul>
+
+<h2 id="stale">利率資料停滯</h2>
+<p class="big">CAD 日頻利率自 2021-10-01 起停在 0.12%，<b>尚未修正</b>；日頻新框架「沒有優於 RW」的結論不變。</p>
+<table class="stack"><thead><tr><th>資料</th><th>幣別</th><th>停滯期間</th><th>停滯值</th><th>原因</th></tr></thead><tbody>
+<tr><td>日頻</td><td>CAD</td><td>2021-10-01～2024-04-05（656 個交易日）</td><td>0.12%</td><td>來源序列已停用，欄名註明改用 CNTBB3M</td></tr>
+<tr><td>月頻</td><td>CAD</td><td>2021-10～2023-09（24 個月）</td><td>0.12%</td><td>推論：同一個停用序列</td></tr>
+<tr><td>月頻</td><td>NOK</td><td>2014-01～2023-09（117 個月）</td><td>1.725%</td><td>未查明；日頻的挪威利率正常</td></tr>
+</tbody></table>
+<ul>
+<li><b>受影響</b>：用到利差的模型。日頻新框架的 96 個組合，排除 CAD 的預測後 RMSE 比仍全部大於 1。</li>
+<li><b>尚未重算</b>：先前每年訓練一次的日頻實驗中含理論特徵的模型，以及月頻的 UIP、Taylor 類模型。</li>
+<li><b>不受影響</b>：純報酬、PCA、遠期溢價 OLS、神經網路；月頻的 PPP 類與總經子集。</li>
 </ul>
 
 <h2 id="open">待決定事項</h2>

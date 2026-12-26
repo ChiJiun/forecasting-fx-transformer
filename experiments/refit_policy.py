@@ -14,6 +14,12 @@
   共 14 個，Holm 校正。其餘組合都是補充，在同一（頻率, 視野）內做 Holm 校正。
 - 限制：frozen 只有一個估計時點，結果可能取決於那個時點。
 
+第一次執行後才加入（設計與主要檢定不變）
+- 發現 nations/canada.csv 的 INTEREST 自 2021-10-01 起固定為 0.12（來源序列已停用，欄名註明 USE CNTBB3M），
+  加拿大的利差因此錯誤。每個組合另外算排除加拿大的版本（panel.csv 的 ex_cad_*）；
+  逐國 OLS 等於完全排除，ridge_returns_feat 的係數是 11 國共用，仍含加拿大的資料。
+- 各頻率對 RW 的 DM、Clark–West 單尾檢定（rw_*），同一（頻率, 視野）內 Holm 校正。
+
 輸出（results_rolling/refit_policy/）
     panel.csv    面板：各頻率對 RW、對 daily 的 RMSE 比與 DM
     nation.csv   各貨幣
@@ -50,6 +56,7 @@ POLICIES = {"frozen": 0, "yearly": 252}
 MODELS = [m for m in ALL_LINEAR if m != "random_walk"]
 KEY = ["model", "h", "nation_id", "origin"]
 LONG_LAG = 60
+BAD_RATE = "canada"      # INTEREST 自 2021-10-01 起停滯
 
 
 def two_sided(d, lag):
@@ -67,6 +74,13 @@ def compare(g, h):
             "dm_t_lag60": tl, "dm_p_lag60": pl,
             "rmse_ratio_rw": np.sqrt(g.e.sum() / g.erw.sum()),
             "daily_rmse_ratio_rw": np.sqrt(g.e0.sum() / g.erw.sum()), "n_origins": len(d)}
+
+
+def vs_rw(g, h):
+    """對 RW 的單尾 DM 與 Clark–West p 值（H1：模型較好）。"""
+    d = (g.erw - g.e).groupby(g.origin).mean().to_numpy()
+    cw = (g.erw - g.e + g.yhat ** 2).groupby(g.origin).mean().to_numpy()
+    return {"rw_dm_p": float(stats.norm.sf(nw_tstat(d, h))), "rw_cw_p": float(stats.norm.sf(nw_tstat(cw, h)))}
 
 
 def run_one(a):
@@ -93,7 +107,10 @@ def run_one(a):
         m = m.sort_values("origin")
         for (model, h), g in m.groupby(["model", "h"]):
             base = {"policy": pol, "arm": a, "model": model, "h": h}
-            panel.append({**base, **compare(g, h)})
+            ex = compare(g[g.nation_id != names.index(BAD_RATE)], h)
+            panel.append({**base, **compare(g, h), **vs_rw(g, h),
+                          **{f"ex_cad_{k}": ex[k] for k in ("ratio_vs_daily", "dm_t", "dm_p", "dm_p_lag60",
+                                                            "rmse_ratio_rw", "daily_rmse_ratio_rw")}})
             nation += [{**base, "nation": NATION_SHORT.get(names[n], names[n]), **compare(gn, h)}
                        for n, gn in g.groupby("nation_id")]
             year += [{**base, "year": int(y), "ratio_vs_daily": np.sqrt(gy.e.sum() / gy.e0.sum()),
@@ -115,12 +132,14 @@ def main():
     panel, nation, year = (pd.DataFrame(sum((r[i] for r in res), [])) for i in range(3))
 
     panel["primary"] = (panel.policy == "frozen") & (panel.h == 1) & panel.arm.isin(["roll252", "expanding"])
-    panel["dm_p_holm"] = np.nan                       # 同一（頻率, 視野）內 42 個組合
-    for _, g in panel.groupby(["policy", "h"]):
-        panel.loc[g.index, "dm_p_holm"] = holm(g.dm_p.values)
-    panel["dm_p_holm_primary"] = np.nan               # 主要檢定 14 個
     pr = panel.index[panel.primary]
-    panel.loc[pr, "dm_p_holm_primary"] = holm(panel.loc[pr, "dm_p"].values)
+    for c in ["dm_p", "ex_cad_dm_p", "rw_dm_p", "rw_cw_p"]:      # 同一（頻率, 視野）內 42 個組合
+        panel[f"{c}_holm"] = np.nan
+        for _, g in panel.groupby(["policy", "h"]):
+            panel.loc[g.index, f"{c}_holm"] = holm(g[c].values)
+    for c in ["dm_p", "ex_cad_dm_p"]:                            # 主要檢定 14 個
+        panel[f"{c}_holm_primary"] = np.nan
+        panel.loc[pr, f"{c}_holm_primary"] = holm(panel.loc[pr, c].values)
     panel.to_csv(out / "panel.csv", index=False)
     nation.to_csv(out / "nation.csv", index=False)
     year.to_csv(out / "year.csv", index=False)
@@ -130,7 +149,8 @@ def main():
          "n_origins": int(panel.n_origins.iloc[0]), "seconds": round(time.time() - t0, 1)},
         indent=2, ensure_ascii=False), encoding="utf-8")
     with pd.option_context("display.width", 220, "display.max_rows", 400):
-        print(panel[panel.primary].drop(columns=["primary", "policy", "h"]).round(4).to_string(index=False))
+        print(panel.loc[pr, ["arm", "model", "ratio_vs_daily", "dm_p_holm_primary", "ex_cad_ratio_vs_daily",
+                             "ex_cad_dm_t", "ex_cad_dm_p_lag60", "ex_cad_dm_p_holm_primary"]].round(4).to_string(index=False))
 
 
 if __name__ == "__main__":
