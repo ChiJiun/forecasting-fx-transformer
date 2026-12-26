@@ -3,7 +3,10 @@
 用法：python -m pytest experiments/tests/test_monthly_noleak.py -q
      （或直接 python experiments/tests/test_monthly_noleak.py）
 """
+import copy
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +37,35 @@ def test_rate_substitutes():
     r2.loc[r2.index >= "2014-01", "norway"] += 5.0
     a, b = (rate_sources.apply(x, "substitute_splice").norway for x in (raw, r2))
     assert a.equals(b)
+
+
+def test_switching_rate_source_keeps_user_file():
+    """把 VARIANTS 指到自己的 CSV 後：比對與套用都用新檔，重建也不會覆寫它。"""
+    raw = mfx.load_monthly(rates="original")[3]
+    saved = copy.deepcopy(rate_sources.VARIANTS)
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        for f in rate_sources.SUB.glob("*.csv"):
+            shutil.copy(f, d / f.name)
+        mine = d / "my_canada.csv"
+        text = (d / rate_sources.BUILT["canada"]).read_text().splitlines()
+        mine.write_text("\n".join([text[0]] + [f"{x.split(',')[0]},{float(x.split(',')[1]) + 1}" for x in text[1:]]))
+        before = mine.read_bytes()
+        try:
+            for v in rate_sources.VARIANTS.values():
+                if "canada" in v:
+                    v["canada"]["file"] = mine.name
+            o = rate_sources.overlap(raw, folder=d).set_index("currency")
+            assert o.loc["canada", "file"] == mine.name and abs(o.loc["canada", "mean_diff"] - 1) < 0.02
+            new = rate_sources.apply(raw, folder=d)
+            assert abs(new.loc["2023-09", "canada"] - float(text[-1].split(",")[1]) - 1) < 1e-9
+            src = Path("D:/Code/FX-predect-v2-main/fx/data")
+            if src.exists():
+                rate_sources.build(src, folder=d)
+            assert mine.read_bytes() == before
+        finally:
+            rate_sources.VARIANTS.clear()
+            rate_sources.VARIANTS.update(saved)
 
 
 def test_future_data_does_not_change_forecast():

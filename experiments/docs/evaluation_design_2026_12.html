@@ -242,9 +242,9 @@ table.heat{min-width:720px}table.heat caption{caption-side:top;text-align:left;c
 </tbody></table>
 <ul>
 <li><b>影響範圍</b>：逐國估計的模型，CAD、NOK 的數字與包含它們的面板數字受影響；<b>係數由各國共用的模型（Ridge＋理論特徵、含理論特徵的神經網路、Taylor 面板與含它的組合）所有幣別都受影響</b>。日頻新框架的 96 個組合（不重複 72 個），排除 CAD 的預測後 RMSE 比仍全部大於 1；其中 Ridge＋理論特徵的係數仍含 CAD 資料，沒有重新估計。</li>
-<li><b>月頻已重算</b>：CAD 換成國庫券月底序列、NOK 換成 interbank，用到利差的模型 RMSE 比最多變動 0.005。</li>
+<li><b>月頻已重算</b>：CAD 換成國庫券月底序列、NOK 換成 interbank，用到利差的模型面板 RMSE 比最多變動 0.005。</li>
 <li><b>尚未重算</b>：先前每年訓練一次的日頻實驗中含理論特徵的模型。</li>
-<li><b>來源確認前</b>：用到利差的模型，數字先不要引用。</li>
+<li><b>來源確認前</b>：用到利差的模型，數字先不要引用；例外是停滯開始以前的日頻結果，以及上方各國 OLS（利差）排除 CAD 的面板數字。</li>
 <li><b>不受影響</b>：純報酬、PCA、遠期溢價 OLS、新框架的神經網路（只用報酬）；月頻的 PPP 類與總經子集。</li>
 </ul>
 

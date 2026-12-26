@@ -6,10 +6,15 @@
     start   從哪個月份開始用替代序列；之前沿用 rate.csv
     adjust  True：替代序列加上重疊期（start 以前）的平均水準差，只用 start 以前的資料
 
-換資料來源（例如之後從 Datastream 匯出 CNTBB3M）：把同格式的 CSV 放進該資料夾，改 VARIANTS 的 file 即可。
+換資料來源（例如之後從 Datastream 匯出 CNTBB3M）：
+    1. 把 CSV 放進該資料夾，用新檔名。month 為 YYYY-MM，value 為年化 %，每月一筆、取月初值
+       （日頻資料先自行轉換），需涵蓋 start～2023-09。
+    2. 改 VARIANTS 的 file（CAD 或 NOK 的 "file"）。
+    3. 執行本腳本重做重疊期比對（overlap.csv），再重跑 run_monthly.py。
 
-重建替代序列與重疊期比對（overlap.csv）：
-    python experiments/monthly/rate_sources.py [--src D:/Code/FX-predect-v2-main/fx/data]
+用法：
+    python experiments/monthly/rate_sources.py            只比對目前 VARIANTS 使用的檔案，不改動任何序列
+    python experiments/monthly/rate_sources.py --build    從 Datastream 原始檔重建 BUILT 的兩個檔（只寫這兩個檔）
 """
 import argparse
 from pathlib import Path
@@ -18,6 +23,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 SUB = ROOT / "data" / "monthly" / "rate_substitutes"
+
+# --build 的輸出檔名，固定不變；和 VARIANTS 要讀的檔名分開，換來源時才不會被覆寫
+BUILT = {"canada": "canada_tbill3m_prev_month_end.csv", "norway": "norway_interbank3m_month_start.csv"}
+STALE_FROM = {"canada": "2021-10", "norway": "2014-01"}      # rate.csv 停滯的起始月
 
 CAD = {"file": "canada_tbill3m_prev_month_end.csv", "start": "2021-10", "adjust": False}
 NOK = "norway_interbank3m_month_start.csv"
@@ -45,29 +54,31 @@ def apply(rate, variant=DEFAULT, folder=SUB):
     return out
 
 
-def build(src):
+def build(src, folder=SUB):
     from build_panel import _read
     feat = _read(Path(src) / "organized_data/raw_data/feature.csv", "Date")
     cad = feat["CN INTEREST RATE: 3 MONTH TREASURY BILLS (END MONTH) NADJ"].astype(float).shift(1)
     d = pd.read_csv(ROOT / "data" / "interest_rate.csv", na_values=["NA"])
     nok = pd.Series(d["NORWAY INTERBANK 3 MONTH DELAYED - OFFERED RATE"].astype(float).to_numpy(),
                     index=pd.PeriodIndex(pd.to_datetime(d["Date"]), freq="M")).dropna()
-    out = {CAD["file"]: cad, NOK: nok.groupby(level=0).first()}
-    SUB.mkdir(parents=True, exist_ok=True)
+    out = {BUILT["canada"]: cad, BUILT["norway"]: nok.groupby(level=0).first()}
+    Path(folder).mkdir(parents=True, exist_ok=True)
     for f, s in out.items():
         s = s.dropna().loc["1990-01":"2023-10"]
         s.index = s.index.astype(str)
-        s.rename_axis("month").rename("value").to_csv(SUB / f, float_format="%.6g")
+        s.rename_axis("month").rename("value").to_csv(Path(folder) / f, float_format="%.6g")
 
 
-def overlap(rate):
-    """原序列停滯以前，替代序列和原序列的差異。"""
+def overlap(rate, variant=DEFAULT, folder=SUB):
+    """原序列停滯以前，目前使用的替代序列和原序列的差異。"""
     rows = []
-    for c, f, last in (("canada", CAD["file"], "2021-09"), ("norway", NOK, "2013-12")):
-        s = pd.read_csv(SUB / f, index_col="month")["value"]
+    for c, v in VARIANTS[variant].items():
+        f = v["file"]
+        s = pd.read_csv(Path(folder) / f, index_col="month")["value"]
         x = pd.concat([rate[c], s], axis=1, keys=["o", "s"])
         n_missing = int((x.o.notna() & x.s.isna())[s.index[0]:].sum())
-        x = x.dropna().loc[:last]
+        x = x.dropna()
+        x = x[x.index < STALE_FROM[c]]
         e = x.s - x.o
         rows.append({"currency": c, "file": f, "series_start": s.index[0], "series_end": s.index[-1],
                      "missing_after_start": n_missing, "overlap_start": x.index[0], "overlap_end": x.index[-1],
@@ -79,8 +90,11 @@ def overlap(rate):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--build", action="store_true", help="從原始檔重建 BUILT 的兩個檔")
     ap.add_argument("--src", default="D:/Code/FX-predect-v2-main/fx/data")
-    build(ap.parse_args().src)
+    args = ap.parse_args()
+    if args.build:
+        build(args.src)
     rate = pd.read_csv(ROOT / "data" / "monthly" / "rate.csv", index_col="month")
     o = overlap(rate)
     o.to_csv(SUB / "overlap.csv", index=False, float_format="%.6g")
