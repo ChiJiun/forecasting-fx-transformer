@@ -166,12 +166,12 @@ class RidgePCA:
     def __init__(self, alpha=10.0, n_lags=5, k=3, f_lags=5, f_shift=0):
         self.alpha, self.n_lags, self.k, self.f_lags, self.f_shift = alpha, n_lags, k, f_lags, f_shift
         self.name = "ridge_pca" if f_shift == 0 else f"ridge_pca_lag{f_shift}"
-        self._cache = (None, None)
+        self._cache = (None, None, None)          # (D, (t, lo), F)
 
     def _factors(self, D, t, lo):
         key = (t, lo)
-        if self._cache[0] == key:
-            return self._cache[1]
+        if self._cache[0] is D and self._cache[1] == key:
+            return self._cache[2]
         r = D["r"]
         d0 = max(1, lo - self.f_lags - self.f_shift)
         R = r[:, d0:t + 1].T
@@ -181,7 +181,7 @@ class RidgePCA:
         _, vec = np.linalg.eigh(Z.T @ Z / len(Z))
         V = vec[:, ::-1][:, :self.k]
         F = ((r[:, :t + 1].T - mu) / sd) @ V             # [t+1, k]，只算到 t
-        self._cache = (key, F)
+        self._cache = (D, key, F)
         return F
 
     def _design(self, D, F, s_idx, n):
@@ -318,11 +318,14 @@ class TorchRolling:
         self.first_epochs = first_epochs or epochs   # warm start 時第一次估計的 epoch 數
         self.L, self.H, self.epochs, self.bs, self.lr = L, H, epochs, batch_size, lr
         self.loss, self.refit_every, self.warm_start, self.seed = loss, refit_every, warm_start, seed
-        self.net, self._t, self._path, self._n_seen = None, None, None, 0
+        self._D = None
 
     def _prepare(self, D):
-        if getattr(self, "_win", None) is not None:
+        if self._D is D:
             return
+        # 換了資料就丟掉舊資料的快取與已訓練的網路，避免沿用
+        self._D = D
+        self.net, self._t, self._path, self._n_seen, self._since = None, None, None, 0, 0
         lf = D["logfx"]
         N, T = lf.shape
         self._win = np.lib.stride_tricks.sliding_window_view(lf, self.L, axis=1)  # [N, T-L+1, L]
@@ -403,8 +406,6 @@ class TorchRolling:
                 self._path = self.net(x, torch.zeros(x.shape[0], self.L, 0)).numpy()
             self._t = t
         return self._path[:, h - 1]
-
-    _since = 0
 
 
 def _zero_head(net):

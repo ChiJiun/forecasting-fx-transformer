@@ -9,11 +9,27 @@
     "tuned"
   ],
   "n_candidates": 88,
+  "n_unique": 69,
+  "n_unique_excl_sync_pca": 63,
   "spa": {
     "B": 2000,
     "block": "max(10, 2h)"
   },
   "regime_threshold": 0.005118362725913036,
   "regime_high_origins": 461,
-  "regime_total_origins": 1570
+  "regime_total_origins": 1570,
+  "regime_counts": {
+    "all": {
+      "n": 352,
+      "high_below_1": 7,
+      "low_below_1": 44,
+      "worse_in_high": 253
+    },
+    "unique": {
+      "n": 276,
+      "high_below_1": 7,
+      "low_below_1": 39,
+      "worse_in_high": 208
+    }
+  }
 }

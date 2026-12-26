@@ -6,7 +6,7 @@
 - 現有**日頻**實驗都不符合（每個測試年度只訓練一次、擴張視窗），要用新框架重跑；**月頻**實驗每月重估，只差視窗型態。
 - 原專案的 Transformer 類實驗只有一次切分、一個預測起點，不能支持任何「贏過 RW」的結論。
 - 新框架 `run_rolling.py` 的第一批結果（§9）：六種估計視窗 × 五個計量／線性模型 × 四個視野，**沒有一個顯著優於 RW**；而且視窗越短越差，固定 252 天反而最差。
-- 加入事前調參、NLinear／DLinear／PatchTST、線上續訓、跨貨幣 PCA 因子與多重比較後（§10），結論不變。唯一通過多重比較的同日 PCA 因子（h = 1），改善全部來自 KRW、TWD 的定盤時差，因子延後 1 日後幾乎消失。
+- 加入事前調參（例外見 §10.6）、NLinear／DLinear／PatchTST、線上續訓、跨貨幣 PCA 因子與多重比較後（§10），結論不變。唯一通過多重比較的同日 PCA 因子（h = 1），改善全部來自 KRW、TWD 的定盤時差，因子延後 1 日後幾乎消失。
 
 ## 1. 2026-12-16 討論重點
 
@@ -31,7 +31,7 @@
 | 是否另切 test set | 擔心沒有 holdout 會 overfit | 滾動產生的樣本外預測本身就是 test set |
 | 指標 | MASE | 老師用 MSE／RMSE；改用 log 報酬誤差後跨貨幣不需換算尺度 |
 
-**overfit 的顧慮**：在滾動設計裡，第 253 天的目標值從未進入訓練；預測時用的輸入是第 253 天以前已知的資料，不算洩漏。真正的風險是**看過樣本外結果後回頭改模型或超參數**（data snooping）。處理方式：超參數只用樣本外期間開始前的資料決定，之後凍結，所有方案不論好壞都完整報告。
+**overfit 的顧慮**：在滾動設計裡，第 253 天的目標值從未進入訓練；預測時用的輸入是第 253 天以前已知的資料，不算洩漏。真正的風險是**看過樣本外結果後回頭改模型或超參數**（data snooping）。處理方式：超參數只用樣本外期間開始前的資料決定，之後凍結，所有方案不論好壞都完整報告（實際執行時的例外見 §10.6）。
 
 ## 3. 現有實驗與要求的對照
 
@@ -143,7 +143,7 @@
 - **理論特徵沒有幫助**：Ridge＋理論特徵在所有視窗下都比只用報酬的 Ridge 差。
 - **分國**（1,320 格）：129 格 RMSE 比 < 1，DM p < 0.05 的 0 格、p < 0.10 的 2 格（擴張 Ridge h = 1 的 DKK、EUR，改善 0.05%）。各國最好的一格都在 0.98 以上。
 - **分年度**：沒有哪一年哪一種視窗持續優於 RW；2024 年只有 1–3 月約 45 個起點，數值波動大，不宜解讀。
-- 完整的分國、分年度數字在 `results_rolling/summary_nation.csv`、`summary_year.csv`；逐筆預測值 `forecasts_<視窗>[_<tag>].csv.gz` 約 100 MB 未納入 repo，可用 `run_rolling.py`／`launch_rolling.py` 重新產生。
+- 完整的分國、分年度數字在 `results_rolling/summary_nation.csv`、`summary_year.csv`；逐筆預測值 `forecasts_<視窗>[_<tag>].csv.gz` 約 108 MB 未納入 repo，重新產生的指令見 §10.7。
 
 計算時間（單執行緒、CPU）：固定 252 天 4 分鐘、756 天 10 分鐘、1260 天 8 分鐘、擴張 16 分鐘、衰減 25–30 分鐘，六種合計約 1.5 小時。
 
@@ -151,7 +151,7 @@
 
 ## 10. 改善方案與完整實驗（2026-12-26）
 
-**結論：加入事前調參、神經網路、線上更新與跨貨幣因子後，仍沒有模型在經濟上有意義地優於 RW。** 唯一通過多重比較的是「同日」PCA 因子在 h = 1，改善全部來自 KRW、TWD 的定盤時差；把因子延後 1 日後幾乎消失。
+**結論：加入事前調參（例外見 §10.6）、神經網路、線上更新與跨貨幣因子後，仍沒有模型在經濟上有意義地優於 RW。** 唯一通過多重比較的是「同日」PCA 因子在 h = 1，改善全部來自 KRW、TWD 的定盤時差；把因子延後 1 日後幾乎消失。
 
 ### 10.1 方法
 
@@ -234,7 +234,7 @@ PatchTST 每次訓練約 1–2 分鐘，只跑固定 252 與 1260 兩種視窗�
 
 ### 10.4 多重比較與跨貨幣因子
 
-| h | SPA p（全部 88 個候選，含 19 個完全相同的重複，實際 69 個） | SPA p（排除同日 PCA，82 個） |
+| h | SPA p（全部 88 個候選，去重後 69 個） | SPA p（排除同日 PCA，82 個，去重後 63 個） |
 |---|---|---|
 | 1 | 0.015 | 0.612 |
 | 5 | 1.000 | 1.000 |
@@ -248,18 +248,45 @@ PatchTST 每次訓練約 1–2 分鐘，只跑固定 252 與 1260 兩種視窗�
 
 ### 10.5 波動狀態
 
-- 352 個（模型, 視窗, 視野）中，高波動期 RMSE 比 < 1 的有 7 個、低波動期 44 個，都在 0.997–1.000 之間。
-- 72% 的組合在高波動期比低波動期差；長視野的帶漂移 RW 與 Ridge 在低波動期略優於 RW、高波動期則差 0.5%–1%。
+- 去除重複候選後共 276 個（模型, 視窗, 視野）組合：高波動期 RMSE 比 < 1 的有 7 個、低波動期 39 個，都在 0.997–1.000 之間。
+- 75%（208／276）的組合在高波動期比低波動期差；長視野的帶漂移 RW 與 Ridge 在低波動期略優於 RW、高波動期則差 0.5%–1%。
 - 沒有哪一類模型只在某一種狀態下穩定優於 RW。
 
 ### 10.6 限制
 
-- **調參並非完全事前**：超參數值只由調參期決定，但模型結構（神經網路輸出層零初始化）與網格範圍（Ridge α 往下延伸到 0.01）是在看過 §9 第一批樣本外結果之後才設定的。這只可能讓模型看起來較好，對「沒有模型優於 RW」的結論是保守方向。
+- **調參並非完全事前**：超參數值只由調參期決定，但下列設定是在看過 §9 第一批樣本外結果之後才加入的：神經網路輸出層零初始化、Ridge α 往下延伸到 0.01、PCA α 上限由 10⁴ 延伸到 10⁵（第一輪調參碰到上限後補跑；§9 不含 PCA 模型）。偏誤方向是讓模型看起來較好，所以對「沒有模型優於 RW」這個主結論是保守的；這個理由不適用於同日 PCA 的顯著結果。
+- **同日 PCA 的 α 上限對照**：唯一顯著的同日 PCA 擴張視窗選到的正是延伸後的 10⁵。改用原上限 10⁴（同為落後期 5、h = 1）事後補跑，RMSE 比為 0.9975（DM p < 0.001），改善比 10⁵ 的 0.9996 更大，仍只來自 KRW（0.969）、TWD（0.971），其他 9 國在 0.9996–1.0012；因子延後 1 日後為 1.0003（KRW 0.997、TWD 0.996）。所以這個顯著結果不是延伸網格造成的，歸因於定盤時差的判斷也不變。這組對照不列入候選與多重比較，數字在 `analysis/pca_alpha1e4_control.csv`。
 - 線性模型的 α 網格在 Ridge 碰到下限（0.01）、PCA 碰到上限（10⁵，係數大幅收縮）；碰到下限代表可能還能再放寬。
 - 神經網路的超參數只調 epochs，lr、輸入長度、模型大小沿用預設；PatchTST 只有兩種視窗。
 - 調參期的起點有間隔（5–40 天），比樣本外的逐日起點粗。
 - 神經網路只用單一隨機種子（seed = 0），沒有評估種子間的變異。
-- 完整數字：`results_rolling/analysis/`（panel_all、spa、regime、ex_ante）、`summary_{panel,nation,year}_<tag>.csv`、`tuning/`。
+- 完整數字：`results_rolling/analysis/`（panel_all、spa、regime、ex_ante、meta、pca_alpha1e4_control）、`summary_{panel,nation,year}_<tag>.csv`、`tuning/`。
+
+### 10.7 重新產生預測值
+
+在 repo 根目錄依序執行；調參結果 `tuning/chosen.json` 已在 repo 內，不重做調參可跳過第 2 步。
+
+```bash
+# 1. 第一批（§9）：六種視窗，單執行緒約 1.5 小時
+python experiments/run_rolling.py --arms roll252 roll756 roll1260 expanding decay252 decay756
+
+# 2. 調參（四個 linear 模型可平行）
+python experiments/tune_rolling.py --group linear --only ridge_returns     # 另外 ridge_returns_feat、ridge_pca、ridge_pca_lag1
+python experiments/tune_rolling.py --group nlinear                         # 另外 dlinear、patchtst
+python experiments/tune_rolling.py --collect
+
+# 3. 正式樣本外（§10），共 22 個工作
+python experiments/launch_rolling.py --only tuned --workers 6              # 約 4 小時
+python experiments/launch_rolling.py --only nn online patchtst --workers 4 # 約 12.5 小時，主要是 PatchTST 固定 1260
+
+# 4. 彙整（多重比較、波動狀態），約 2.5 分鐘
+python experiments/analyze_rolling.py
+```
+
+- `tune_rolling.py` 會沿用 `tuning/` 內既有的結果；要完全重做需先移開 `tuning/tuning_*.csv`。
+- 線性模型可重現到浮點誤差；神經網路固定了隨機種子，但換機器或 PyTorch 版本時不保證逐位元相同。
+- §10.6 的 α = 10⁴ 對照：把 `{"ridge_pca": {"expanding": {"alpha": 10000.0, "n_lags": 5}}}` 存成設定檔（延後版改用 `ridge_pca_lag1`），執行 `run_rolling.py --arms expanding --models ridge_pca --config <設定檔> --horizons 1 --n-origins 1570 --tag pca1e4 --out <其他資料夾>`；輸出到其他資料夾，避免被 `analyze_rolling.py` 當成候選。
+- 防洩漏測試：`python experiments/tests/test_rolling_noleak.py`（t 之後的資料換成亂數，所有模型在 t 的預測不變）。
 
 ## 參考文獻
 

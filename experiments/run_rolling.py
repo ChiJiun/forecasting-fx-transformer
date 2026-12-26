@@ -76,8 +76,7 @@ def summarize(df, names, dates, arm_name):
         if model == "random_walk":
             continue
         g = g.set_index(["h", "nation_id", "origin"])
-        g = g[g.yhat.notna()]
-        y, yh = g.y, g.yhat
+        y, yh = g.y, g.yhat.fillna(0.0)          # 缺值以 RW 代替，與 analyze_rolling.py 一致
         e_rw, e_m = y ** 2, (y - yh) ** 2
         a_rw, a_m = y.abs(), (y - yh).abs()
         cw = y ** 2 - ((y - yh) ** 2 - yh ** 2)

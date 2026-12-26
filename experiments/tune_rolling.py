@@ -59,10 +59,10 @@ def grid(spec):
 def score(df):
     """回傳 (各視野面板 RMSE 比 dict, 準則值)。"""
     df = df.dropna(subset=["y"])
+    # 缺值以 RW（預測 0）代替，與 run_rolling.py、analyze_rolling.py 一致
     rw = df[df.model == "random_walk"].set_index(["h", "nation_id", "origin"]).y
     m = df[df.model != "random_walk"].set_index(["h", "nation_id", "origin"])
-    m = m[m.yhat.notna()]
-    e = ((m.y - m.yhat) ** 2).groupby(level="h").sum()
+    e = ((m.y - m.yhat.fillna(0.0)) ** 2).groupby(level="h").sum()
     e0 = (rw.loc[m.index] ** 2).groupby(level="h").sum()
     ratio = np.sqrt(e / e0)
     return {int(h): float(v) for h, v in ratio.items()}, float(np.log(ratio).mean())
