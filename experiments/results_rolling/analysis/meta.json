@@ -9,6 +9,7 @@
     "tuned"
   ],
   "n_candidates": 88,
+  "n_missing_forecasts": 0,
   "n_unique": 69,
   "n_unique_excl_sync_pca": 63,
   "spa": {

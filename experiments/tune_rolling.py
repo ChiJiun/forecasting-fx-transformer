@@ -57,15 +57,17 @@ def grid(spec):
 
 
 def score(df):
-    """回傳 (各視野面板 RMSE 比 dict, 準則值)。"""
+    """回傳 (各視野面板 RMSE 比 dict, 準則值)。
+
+    有缺值（估計失敗）的設定準則為 inf，不會被選中；若以 RW 代替，失敗的設定會得到 0 而勝出。"""
     df = df.dropna(subset=["y"])
-    # 缺值以 RW（預測 0）代替，與 run_rolling.py、analyze_rolling.py 一致
     rw = df[df.model == "random_walk"].set_index(["h", "nation_id", "origin"]).y
     m = df[df.model != "random_walk"].set_index(["h", "nation_id", "origin"])
-    e = ((m.y - m.yhat.fillna(0.0)) ** 2).groupby(level="h").sum()
+    failed = m.yhat.isna().any()
+    e = ((m.y - m.yhat) ** 2).groupby(level="h").sum()
     e0 = (rw.loc[m.index] ** 2).groupby(level="h").sum()
     ratio = np.sqrt(e / e0)
-    return {int(h): float(v) for h, v in ratio.items()}, float(np.log(ratio).mean())
+    return {int(h): float(v) for h, v in ratio.items()}, float("inf") if failed else float(np.log(ratio).mean())
 
 
 def run_group(group, stride, only=None):

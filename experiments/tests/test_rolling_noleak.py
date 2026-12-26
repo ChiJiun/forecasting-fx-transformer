@@ -34,12 +34,10 @@ def _perturbed(t, seed=0):
 
 
 def _path(model, arm, D, origins):
-    out = []
-    for t in origins:
-        for h in H:
-            lo, hi, w = arm.sample(t, h, D["s_min"])
-            out.append(model.forecast(D, t, h, lo, hi, w))
-    return np.array(out)
+    """用正式回測的 run_arm 產生預測，取樣迴圈也一併測到。"""
+    df, _ = run_arm(arm, D, origins, H, [model])
+    assert df.yhat.notna().all(), model.name
+    return df.yhat.to_numpy()
 
 
 def test_linear_ignores_future():
@@ -91,20 +89,22 @@ def test_dev_targets_before_oos():
 
 def test_model_cache_follows_data():
     """同一個模型物件換一份資料，結果必須和全新的模型相同（不沿用舊資料的快取）。"""
-    arm = ARMS["roll252"]
     fx, feats = _perturbed(T0 - 100, seed=1)
     a, b = _arrays(FX, FEATS), _arrays(fx, feats)
-    cfg = {"nlinear": {"roll252": {"epochs": 1}}}
+    # expanding 的各視野共用同一個快取鍵，才測得到 RidgePCA 的因子快取
+    for an, torch_names in [("roll252", ["nlinear"]), ("expanding", [])]:
+        arm = ARMS[an]
 
-    def fresh():
-        return build_models(arm, ALL_LINEAR) + build_torch_models(arm, ["nlinear"], cfg)
-    for used, new in zip(fresh(), fresh()):
-        _path(used, arm, a, [T0])
-        assert np.array_equal(_path(used, arm, b, [T0]), _path(new, arm, b, [T0])), used.name
+        def fresh():
+            return build_models(arm, ALL_LINEAR) + build_torch_models(
+                arm, torch_names, {"nlinear": {an: {"epochs": 1}}})
+        for used, new in zip(fresh(), fresh()):
+            _path(used, arm, a, [T0])
+            assert np.array_equal(_path(used, arm, b, [T0]), _path(new, arm, b, [T0])), (an, used.name)
 
 
-def test_missing_forecast_counts_as_rw():
-    """缺值以 RW 代替：run_rolling.summarize 與 tune_rolling.score 都和手動填 0 的結果相同。"""
+def test_missing_forecast_handling():
+    """樣本外彙總（summarize、loss_diff）以 RW 代替缺值；調參時有缺值的設定不會被選中。"""
     D, arm = _arrays(FX, FEATS), ARMS["roll252"]
     df, _ = run_arm(arm, D, np.arange(T0, T0 + 30), H, build_models(arm, ["random_walk", "rw_drift"]))
     miss = (df.model == "rw_drift") & (df.nation_id == 3)
@@ -112,7 +112,7 @@ def test_missing_forecast_counts_as_rw():
     a.loc[miss, "yhat"], b.loc[miss, "yhat"] = np.nan, 0.0
     for x, y in zip(summarize(a, NAMES, DATES, "roll252"), summarize(b, NAMES, DATES, "roll252")):
         pd.testing.assert_frame_equal(x, y)
-    assert score(a) == score(b)
+    assert score(a)[1] == np.inf and np.isfinite(score(b)[1])
     from analyze_rolling import loss_diff
     la, lb = (loss_diff(z.assign(tag="x", arm="roll252")) for z in (a, b))
     for k in la:

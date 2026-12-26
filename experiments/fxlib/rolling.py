@@ -161,7 +161,8 @@ class RidgePCA:
     - f_shift = 0：s 日的因子包含 s 日所有貨幣的報酬（資料集中 s 日已知）。
       亞洲貨幣（KRW、TWD）的取價時間早於倫敦，s 日其他貨幣的報酬含有它們 s+1 日才反映的資訊，
       這是先前延伸實驗發現的時差效果；f_shift = 1 只用到 s-1 日以前的因子，排除這個效果。
-    - 預測變數在訓練樣本內標準化。"""
+    - 預測變數在訓練樣本內標準化。
+    - 因子有快取，以 D 是否為同一物件判斷；D 視為不可變，不要原地修改。"""
 
     def __init__(self, alpha=10.0, n_lags=5, k=3, f_lags=5, f_shift=0):
         self.alpha, self.n_lags, self.k, self.f_lags, self.f_shift = alpha, n_lags, k, f_lags, f_shift
@@ -308,6 +309,7 @@ class TorchRolling:
     - 不使用驗證集：epoch 數固定（需在樣本外期間前決定）。
     - refit_every=k：每 k 個起點重估一次，中間的起點用最近一次估計的模型（仍只用 t 以前的資訊）。
     - warm_start：重估時從上一次的權重開始訓練。
+    - 換了 D（不同物件）會丟掉已訓練的網路；D 視為不可變，不要原地修改。
     """
 
     def __init__(self, name, net_fn, arm, L=90, H=22, epochs=20, batch_size=256, lr=1e-3,

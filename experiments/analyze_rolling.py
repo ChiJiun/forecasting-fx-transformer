@@ -215,6 +215,7 @@ def main():
         sel.to_csv(OUT / "ex_ante.csv", index=False)
 
     meta = {"tags": sorted(df.tag.unique().tolist()), "n_candidates": int(len(panel) / 4),
+            "n_missing_forecasts": int(df.yhat.isna().sum()),
             "n_unique": len(uniq),
             "n_unique_excl_sync_pca": sum(m != "ridge_pca" for _, m, _ in uniq),
             "spa": {"B": args.B, "block": "max(10, 2h)"}, "regime_threshold": float(thr),

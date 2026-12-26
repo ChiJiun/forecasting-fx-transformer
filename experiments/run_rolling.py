@@ -65,6 +65,9 @@ def run_arm(arm, D, origins, horizons, models, label=""):
         if (i + 1) % 250 == 0:
             print(f"  [{arm.name}{label}] {i + 1}/{len(origins)} 起點  {time.time() - t0:.0f}s", flush=True)
     df = pd.DataFrame(recs, columns=["model", "h", "nation_id", "origin", "y", "yhat"])
+    miss = df[df.yhat.isna()].groupby("model").size()
+    if len(miss):
+        print(f"  [{arm.name}{label}] 警告：有缺值，彙總時以 RW 代替：{miss.to_dict()}", flush=True)
     return df, time.time() - t0
 
 
