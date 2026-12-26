@@ -366,7 +366,7 @@ python experiments/refit_policy.py
 | 資料 | 幣別 | 停滯期間 | 停滯值 | 原因 |
 |---|---|---|---|---|
 | 日頻 `nations/canada.csv` | CAD | 2021-10-01～2024-04-05（656 個交易日） | 0.12% | 原始欄名為 `CAN 3M T-BILL (USE CNTBB3M)`，即來源序列已停用、改用 `CNTBB3M` |
-| 月頻 `data/monthly/rate.csv` | CAD | 2021-10～2023-09（24 個月） | 0.12% | 推論：同一個停用序列 |
+| 月頻 `data/monthly/rate.csv` | CAD | 2021-10～2023-09（24 個月） | 0.12% | 同一個停用序列（`monthly/build_panel.py`） |
 | 月頻 `data/monthly/rate.csv` | NOK | 2014-01～2023-09（117 個月） | 1.725% | 未查明；月頻用 `NORWAY DEPOSIT 3 MONTH`，和日頻的 `NORWAY INTERBANK 3 MONTH DELAYED` 是不同序列，日頻正常 |
 
 期間內美國短率升到 5% 以上，所以 CAD 利差最低被算成 −5.57 個百分點。
