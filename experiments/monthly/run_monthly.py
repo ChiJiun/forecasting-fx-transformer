@@ -13,7 +13,7 @@
                          總經子集（5 國）：貨幣模型、含產出缺口的 Taylor rule
   forecasts_macro.csv    總經子集的樣本外預測
 
-用法：python experiments/monthly/run_monthly.py [--smoke]
+用法：python experiments/monthly/run_monthly.py [--smoke] [--rates original|substitute|substitute_splice]
 """
 import argparse
 import json
@@ -24,8 +24,9 @@ import numpy as np
 import pandas as pd
 
 import mfx
+import rate_sources
 
-OUT = Path(__file__).resolve().parents[1] / "results_monthly"
+OUT_BASE = Path(__file__).resolve().parents[1] / "results_monthly"
 HORIZONS = (1, 3, 6, 12, 24)
 
 
@@ -36,12 +37,15 @@ def idx(months, ym):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--rates", default=rate_sources.DEFAULT, choices=list(rate_sources.VARIANTS),
+                    help="短率來源；非預設值時輸出到 results_monthly/rates_<名稱>/")
     args = ap.parse_args()
+    OUT = OUT_BASE if args.rates == rate_sources.DEFAULT else OUT_BASE / f"rates_{args.rates}"
     horizons = (1, 12) if args.smoke else HORIZONS
     OUT.mkdir(parents=True, exist_ok=True)
     tag = "_smoke" if args.smoke else ""
 
-    months, fx, cpi, rate = mfx.load_monthly()
+    months, fx, cpi, rate = mfx.load_monthly(rates=args.rates)
     F = mfx.build_features(fx, cpi, rate)
     names = mfx.CURRENCIES
     models = mfx.default_models()
@@ -128,7 +132,7 @@ def main():
     spm.drop(columns=["min", "max"]).to_csv(OUT / f"sample_span_macro{tag}.csv", index=False)
     print(f"總經子集完成 ({time.time()-t0:.0f}s)", flush=True)
 
-    meta = {"horizons": list(horizons), "main_origin_start": "2000-01",
+    meta = {"rates": args.rates, "rate_variant": rate_sources.VARIANTS[args.rates], "horizons": list(horizons), "main_origin_start": "2000-01",
             "macro_subset": mfx.MACRO_SUBSET, "money_breaks": mfx.MONEY_BREAKS,
             "ppp_long_origin_start": "1995-01", "subperiod_cut": "2012-01",
             "release_lag": mfx.RELEASE_LAG, "min_train": mfx.MIN_TRAIN,

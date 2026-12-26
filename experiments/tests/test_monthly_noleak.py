@@ -10,11 +10,30 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "monthly"))
 import mfx  # noqa: E402
+import rate_sources  # noqa: E402
 
 
 def _features():
     months, fx, cpi, rate = mfx.load_monthly()
     return months, mfx.build_features(fx, cpi, rate), (fx, cpi, rate)
+
+
+def test_rate_substitutes():
+    """替代序列只改該改的國家與月份、不改變缺值位置，而且尾端不再停滯；水準校正只用接上以前的資料。"""
+    raw = mfx.load_monthly(rates="original")[3]
+    for name, spec in rate_sources.VARIANTS.items():
+        r = mfx.load_monthly(rates=name)[3]
+        assert (r.isna() == raw.isna()).all().all(), name
+        for c in raw.columns:
+            keep = raw.index < spec[c]["start"] if c in spec else raw.index >= ""
+            assert r.loc[keep, c].equals(raw.loc[keep, c]), (name, c)
+        for c in spec:
+            v = r[c].dropna()
+            assert (v.iloc[-12:].nunique() > 6) and (raw[c].dropna().iloc[-12:].nunique() == 1), (name, c)
+    r2 = raw.copy()
+    r2.loc[r2.index >= "2014-01", "norway"] += 5.0
+    a, b = (rate_sources.apply(x, "substitute_splice").norway for x in (raw, r2))
+    assert a.equals(b)
 
 
 def test_future_data_does_not_change_forecast():

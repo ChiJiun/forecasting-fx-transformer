@@ -1,4 +1,17 @@
 {
+  "rates": "substitute",
+  "rate_variant": {
+    "canada": {
+      "file": "canada_tbill3m_prev_month_end.csv",
+      "start": "2021-10",
+      "adjust": false
+    },
+    "norway": {
+      "file": "norway_interbank3m_month_start.csv",
+      "start": "1995-01",
+      "adjust": false
+    }
+  },
   "horizons": [
     1,
     3,

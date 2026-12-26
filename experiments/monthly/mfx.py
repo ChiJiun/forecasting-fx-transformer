@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+import rate_sources
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "monthly"
 
@@ -36,10 +38,12 @@ MIN_TRAIN = 60  # 每個貨幣至少 60 筆已實現的訓練樣本才開始預�
 
 
 # ---------------------------------------------------------------- 資料與特徵
-def load_monthly(data_dir=DATA):
+def load_monthly(data_dir=DATA, rates=rate_sources.DEFAULT):
+    """rates：短率來源，見 rate_sources.VARIANTS；'original' 為未修正的 rate.csv（加拿大、挪威停滯）。"""
     fx = pd.read_csv(Path(data_dir) / "fx.csv", index_col="month")
     cpi = pd.read_csv(Path(data_dir) / "cpi.csv", index_col="month")
     rate = pd.read_csv(Path(data_dir) / "rate.csv", index_col="month")
+    rate = rate_sources.apply(rate, rates)
     months = fx.index.to_numpy()
     return months, fx, cpi, rate
 
