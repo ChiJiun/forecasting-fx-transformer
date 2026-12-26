@@ -128,7 +128,7 @@ Repo 根目錄另外保留較早期的：
 | Tuned Ridge | 5.089 | 0.292 |
 | HF TimeSeriesTransformer | 6.190 | 0.006 |
 
-Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差異**未達統計顯著**；加入延後一天的理論特徵後反而略差於 Random Walk。
+Ridge（只用落後報酬）的平均 MASE 最低，但與 Random Walk 的差異**未達統計顯著**；加入延後一天的理論特徵後反而略差於 Random Walk。（加拿大利率自 2021-10 起停在 0.12%，含理論特徵的模型（包含兩折都選用理論特徵的 Tuned Ridge）都受影響、尚未重算，見 [`evaluation_design_2026_12.md`](experiments/docs/evaluation_design_2026_12.md) §11.4。）
 
 修正 future-covariate leakage 後，原本的 HF TimeSeriesTransformer 反而顯著差於 Random Walk。
 

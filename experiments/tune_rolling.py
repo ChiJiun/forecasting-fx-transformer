@@ -63,11 +63,12 @@ def score(df):
     df = df.dropna(subset=["y"])
     rw = df[df.model == "random_walk"].set_index(["h", "nation_id", "origin"]).y
     m = df[df.model != "random_walk"].set_index(["h", "nation_id", "origin"])
-    failed = m.yhat.isna().any()
+    if m.yhat.isna().any():
+        return {int(h): float("nan") for h in sorted(m.index.unique("h"))}, float("inf")
     e = ((m.y - m.yhat) ** 2).groupby(level="h").sum()
     e0 = (rw.loc[m.index] ** 2).groupby(level="h").sum()
     ratio = np.sqrt(e / e0)
-    return {int(h): float(v) for h, v in ratio.items()}, float("inf") if failed else float(np.log(ratio).mean())
+    return {int(h): float(v) for h, v in ratio.items()}, float(np.log(ratio).mean())
 
 
 def run_group(group, stride, only=None):
@@ -109,8 +110,17 @@ def run_group(group, stride, only=None):
                                                    encoding="utf-8")
 
 
+def drop_failed(df):
+    """去掉估計失敗（準則非有限值）的設定；某個（模型, 視窗）全部失敗就報錯。"""
+    ok = df[np.isfinite(df.criterion)]
+    lost = set(zip(df.model, df.arm)) - set(zip(ok.model, ok.arm))
+    if lost:
+        raise ValueError(f"以下（模型, 視窗）的所有設定都估計失敗，無法選超參數：{sorted(lost)}")
+    return ok
+
+
 def collect():
-    df = pd.concat([pd.read_csv(f) for f in sorted(OUT.glob("tuning_*.csv"))], ignore_index=True)
+    df = drop_failed(pd.concat([pd.read_csv(f) for f in sorted(OUT.glob("tuning_*.csv"))], ignore_index=True))
     best = df.loc[df.groupby(["model", "arm"]).criterion.idxmin()]
     chosen = {}
     for _, r in best.iterrows():

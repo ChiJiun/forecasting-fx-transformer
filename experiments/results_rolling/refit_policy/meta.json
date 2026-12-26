@@ -1,0 +1,33 @@
+{
+  "policies": {
+    "frozen": 0,
+    "yearly": 252,
+    "daily": 1
+  },
+  "models": [
+    "rw_drift",
+    "ridge_returns",
+    "ridge_returns_feat",
+    "uip_ols_each",
+    "fwdp_ols_each",
+    "ridge_pca",
+    "ridge_pca_lag1"
+  ],
+  "arms": [
+    "roll252",
+    "roll756",
+    "roll1260",
+    "expanding",
+    "decay252",
+    "decay756"
+  ],
+  "horizons": [
+    1,
+    5,
+    10,
+    22
+  ],
+  "primary": "h=1、frozen 對 daily、roll252 與 expanding × 7 個模型，DM 雙尾、NW lag=h、Holm（14 個）",
+  "n_origins": 1570,
+  "seconds": 212.3
+}

@@ -2,6 +2,8 @@
 
 用法：python -m pytest experiments/tests/test_rolling_noleak.py -q
      （或直接 python experiments/tests/test_rolling_noleak.py，約 1 分鐘）
+
+擾動加在 load_panel 之後，所以不涵蓋特徵延後（feat_lag）；那部分由 test_fxlib_fix.py 檢查。
 """
 import sys
 from pathlib import Path
@@ -13,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fxlib.data import load_panel  # noqa: E402
 from fxlib.rolling import ALL_LINEAR, ARMS, build_arrays, build_models, build_torch_models  # noqa: E402
 from run_rolling import FEAT_LAG, N_LAGS, ROOT, get_origins, run_arm, summarize  # noqa: E402
-from tune_rolling import score  # noqa: E402
+from tune_rolling import drop_failed, score  # noqa: E402
 
 H = [1, 5, 10, 22]
 NAMES, DATES, FX, FEATS = load_panel(ROOT / "nations", feat_lag=FEAT_LAG)
@@ -33,9 +35,9 @@ def _perturbed(t, seed=0):
     return fx, feats
 
 
-def _path(model, arm, D, origins):
+def _path(model, arm, D, origins, refit_every=1):
     """用正式回測的 run_arm 產生預測，取樣迴圈也一併測到。"""
-    df, _ = run_arm(arm, D, origins, H, [model])
+    df, _ = run_arm(arm, D, origins, H, [model], refit_every=refit_every)
     assert df.yhat.notna().all(), model.name
     return df.yhat.to_numpy()
 
@@ -68,6 +70,30 @@ def test_perturbation_is_detectable():
     for m in build_models(arm, [n for n in ALL_LINEAR if n not in ("random_walk", "rw_drift")]):
         assert not np.allclose(m.forecast(a, T0, 1, lo, hi + 1, None),
                                m.forecast(b, T0, 1, lo, hi + 1, None), rtol=1e-6, atol=0), m.name
+
+
+def test_refit_every():
+    """不重估的起點：t 之後的資料不影響預測；參數真的沿用（不受估計起點之後的資料影響）；
+    重估的起點和每日重估相同。"""
+    o = [T0 - 3, T0 - 2, T0 - 1, T0]
+    a, b = _arrays(FX, FEATS), _arrays(*_perturbed(T0))
+    for an in ("roll252", "expanding"):
+        arm = ARMS[an]
+        for name in ALL_LINEAR:
+            def new():
+                return build_models(arm, [name])[0]
+            for every in (0, 2):
+                assert np.array_equal(_path(new(), arm, a, o, every), _path(new(), arm, b, o, every)), (an, name)
+            daily, two, frozen = (_path(new(), arm, a, o, k).reshape(len(o), -1) for k in (1, 2, 0))
+            assert np.array_equal(daily[[0, 2]], two[[0, 2]]) and np.array_equal(daily[0], frozen[0]), (an, name)
+            if name != "random_walk":
+                assert not np.array_equal(daily[1:], frozen[1:]), (an, name)
+            # 凍結：在第一個起點估計的參數，直接用於最後一個起點
+            m, exp = new(), []
+            for h in H:
+                lo, hi, w = arm.sample(o[0], h, a["s_min"])
+                exp.append(m.predict(a, o[-1], h, m.fit(a, o[0], h, lo, hi, w)))
+            assert np.array_equal(np.concatenate(exp), frozen[-1]), (an, name)
 
 
 def test_training_targets_realized():
@@ -113,6 +139,14 @@ def test_missing_forecast_handling():
     for x, y in zip(summarize(a, NAMES, DATES, "roll252"), summarize(b, NAMES, DATES, "roll252")):
         pd.testing.assert_frame_equal(x, y)
     assert score(a)[1] == np.inf and np.isfinite(score(b)[1])
+    assert all(np.isnan(v) for v in score(a)[0].values())
+    t = pd.DataFrame({"model": ["m", "m"], "arm": ["x", "x"], "criterion": [np.inf, 0.1]})
+    assert drop_failed(t).criterion.tolist() == [0.1]
+    try:
+        drop_failed(t.assign(criterion=np.inf))
+        raise RuntimeError("全部失敗時應報錯")
+    except ValueError:
+        pass
     from analyze_rolling import loss_diff
     la, lb = (loss_diff(z.assign(tag="x", arm="roll252")) for z in (a, b))
     for k in la:
